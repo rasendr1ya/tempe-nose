@@ -200,7 +200,8 @@ const server = http.createServer(async (req, res) => {
           ...result.device,
           is_online: true
         },
-        active_session: result.active_session
+        active_session: result.active_session,
+        classification: result.classification
       });
 
       return sendJson(res, 201, {
@@ -224,6 +225,24 @@ const server = http.createServer(async (req, res) => {
           addresses: getLanAddresses()
         }
       });
+    }
+
+    // --- Phase Classification Rules (Rule-Based / Thresholding) ---
+    if (method === 'GET' && pathname === '/api/phase-rules') {
+      return sendJson(res, 200, { ok: true, rules: store.getPhaseRules() });
+    }
+
+    if (method === 'POST' && pathname === '/api/phase-rules') {
+      const body = await parseJsonBody(req);
+      const rules = store.savePhaseRules(body);
+      broadcast('state_changed', { summary: store.getSummary() });
+      return sendJson(res, 200, { ok: true, rules });
+    }
+
+    if (method === 'POST' && pathname === '/api/phase-rules/auto') {
+      const result = store.autoComputePhaseRulesFromDb();
+      broadcast('state_changed', { summary: store.getSummary() });
+      return sendJson(res, 200, { ok: true, ...result });
     }
 
     // --- Sensors CRUD ---

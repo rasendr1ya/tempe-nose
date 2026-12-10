@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <title>E-Nose Tempe · Dashboard</title>
-  <link rel="stylesheet" href="/styles.css?v=2">
+  <link rel="stylesheet" href="/styles.css?v=3">
 </head>
 <body>
   <header class="topbar">
@@ -52,6 +52,21 @@
   <main class="container">
     <!-- ==================== TAB 1: MONITOR ==================== -->
     <section id="tab-monitor" class="tab-panel active">
+      <!-- Prominent Live Fermentation Phase Card -->
+      <section id="phase-status-card" class="phase-card idle" aria-live="polite">
+        <div class="phase-card-left">
+          <span class="phase-eyebrow">Status Fase Fermentasi Saat Ini</span>
+          <div class="phase-heading-row">
+            <span class="phase-dot" aria-hidden="true"></span>
+            <strong id="phase-status-name" class="phase-title">Belum Diatur</strong>
+          </div>
+          <p id="phase-status-reason" class="muted">Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.</p>
+        </div>
+        <div class="phase-card-right">
+          <button type="button" id="btn-open-rules" class="btn btn-outline btn-sm">Atur Batas Fase</button>
+        </div>
+      </section>
+
       <!-- Compact Summary & Quick Controls Strip -->
       <div class="status-strip">
         <div class="strip-metric">
@@ -126,36 +141,6 @@
           <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
         </div>
       </section>
-
-      <!-- Collapsible Extra Details (Pola Aroma + Checklist Progres + Info Hardware) -->
-      <details class="extra-drawer" id="extra-details">
-        <summary class="extra-summary">
-          <span>Pola Aroma (Radar), Checklist Progres &amp; Status Hardware</span>
-          <span id="checklist-summary-pill" class="pill-soft tabular">0/7 siap</span>
-        </summary>
-        <div class="extra-body">
-          <div class="hw-inline-bar">
-            <span id="hw-ads1" class="hw-chip">ADS1 0x48: —</span>
-            <span id="hw-ads2" class="hw-chip">ADS2 0x49: —</span>
-            <span id="hw-relay" class="hw-chip">Relay K1: OFF</span>
-            <span id="kpi-device-ip" class="muted">IP: —</span>
-            <span id="kpi-env-foot" class="muted"></span>
-          </div>
-
-          <div class="two-col-grid">
-            <div class="subcard">
-              <h2 class="subcard-title">Pola Aroma (Fingerprint)</h2>
-              <div class="canvas-wrap radar-canvas-wrap">
-                <canvas id="radar-chart" aria-label="Grafik radar pola aroma"></canvas>
-              </div>
-            </div>
-            <div class="subcard">
-              <h2 class="subcard-title">Checklist Progres FP IoT</h2>
-              <ul id="checklist-list" class="checklist"></ul>
-            </div>
-          </div>
-        </div>
-      </details>
     </section>
 
     <!-- ==================== TAB 2: REKAM 60s / 60s ==================== -->
@@ -341,6 +326,73 @@
     </section>
   </main>
 
+  <!-- ==================== MODAL: ATUR AMBANG BATAS FASE (RULE-BASED) ==================== -->
+  <dialog id="rules-dialog" class="dialog-wide" aria-labelledby="rules-dialog-title" closedby="any">
+    <h1 id="rules-dialog-title" class="dialog-title">Atur Ambang Batas Fase Fermentasi</h1>
+    <p class="muted">Klasifikasi memakai metode <strong>Rule-Based / Thresholding</strong>. Setelah Anda selesai merekam data 3 fase (Awal, Aktif, Lewat Matang), klik tombol hitung otomatis di bawah atau masukkan angkanya manual dari CSV rekap.</p>
+
+    <div class="rules-auto-box">
+      <div>
+        <strong>Hitung Otomatis dari Dataset Anda</strong>
+        <p class="muted">Mengambil titik tengah rata-rata dari sesi <em>Fase Awal</em>, <em>Fase Aktif</em>, dan <em>Fase Lewat Matang</em> di SQLite.</p>
+      </div>
+      <button type="button" id="btn-auto-rules" class="btn btn-primary btn-sm">Hitung Otomatis</button>
+    </div>
+
+    <form id="rules-form" class="form-stack">
+      <div class="form-row">
+        <label class="checkbox-row">
+          <input id="rf-enabled" type="checkbox">
+          <span>Aktifkan klasifikasi fase realtime</span>
+        </label>
+        <div class="field">
+          <label for="rf-metric">Acuan Nilai Sensor</label>
+          <select id="rf-metric">
+            <option value="delta_v" selected>Perubahan ΔV (dari Baseline — Disarankan)</option>
+            <option value="value">Tegangan Langsung (V)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="rules-group">
+        <span class="rules-group-title">Batas Masuk Fase Aktif (salah satu tercapai)</span>
+        <div class="form-row three-col">
+          <div class="field">
+            <label for="rf-act-mq3">MQ-3 ≥ (V)</label>
+            <input id="rf-act-mq3" type="number" step="0.001" placeholder="kosong = nonaktif">
+          </div>
+          <div class="field">
+            <label for="rf-act-mq2">MQ-2 ≥ (V)</label>
+            <input id="rf-act-mq2" type="number" step="0.001" placeholder="kosong = nonaktif">
+          </div>
+          <div class="field">
+            <label for="rf-act-mq135">MQ-135 ≥ (V)</label>
+            <input id="rf-act-mq135" type="number" step="0.001" placeholder="kosong = nonaktif">
+          </div>
+        </div>
+      </div>
+
+      <div class="rules-group">
+        <span class="rules-group-title">Batas Masuk Fase Lewat Matang (prioritas tertinggi — amonia/VOC)</span>
+        <div class="form-row">
+          <div class="field">
+            <label for="rf-over-mq137">MQ-137 (NH₃) ≥ (V)</label>
+            <input id="rf-over-mq137" type="number" step="0.001" placeholder="kosong = nonaktif">
+          </div>
+          <div class="field">
+            <label for="rf-over-mq135">MQ-135 ≥ (V)</label>
+            <input id="rf-over-mq135" type="number" step="0.001" placeholder="kosong = nonaktif">
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="rf-cancel" class="btn btn-outline">Tutup</button>
+        <button type="submit" class="btn btn-primary">Simpan Aturan</button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- ==================== MODAL: TAMBAH / EDIT SENSOR ==================== -->
   <dialog id="sensor-dialog" aria-labelledby="sensor-dialog-title" closedby="any">
     <h1 id="sensor-dialog-title" class="dialog-title">Tambah Sensor Baru</h1>
@@ -450,7 +502,7 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
-  <script src="/charts.js?v=2"></script>
-  <script src="/app.js?v=2"></script>
+  <script src="/charts.js?v=3"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

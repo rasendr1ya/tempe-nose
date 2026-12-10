@@ -339,6 +339,103 @@ h1, h2, h3, p { margin: 0; }
 .card-title { font-size: 1rem; font-weight: 700; letter-spacing: -0.01em; }
 .subcard-title { font-size: 0.9rem; font-weight: 700; margin-bottom: 0.65rem; }
 
+/* ==================== LIVE FERMENTATION PHASE CARD ==================== */
+.phase-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem 1.25rem;
+  padding: 1.05rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--muted);
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.phase-card.early {
+  border-left-color: #0284c7;
+  background: color-mix(in srgb, #0284c7 5%, var(--surface));
+}
+
+.phase-card.active {
+  border-left-color: var(--ok);
+  background: color-mix(in srgb, var(--ok) 7%, var(--surface));
+}
+
+.phase-card.overripe {
+  border-left-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 7%, var(--surface));
+}
+
+.phase-card-left {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.phase-eyebrow {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.phase-heading-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.phase-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+  flex-shrink: 0;
+}
+
+.phase-card.early .phase-dot { background: #0284c7; }
+.phase-card.active .phase-dot { background: var(--ok); }
+.phase-card.overripe .phase-dot { background: var(--danger); }
+
+.phase-title {
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.rules-auto-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-sm);
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+}
+
+.rules-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.rules-group-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
 /* ==================== COMPACT STATUS STRIP ==================== */
 .status-strip {
   display: flex;
@@ -528,29 +625,6 @@ h1, h2, h3, p { margin: 0; }
 .tooltip-time { font-weight: 700; margin-bottom: 0.3rem; padding-bottom: 0.25rem; border-bottom: 1px solid var(--border); }
 .tooltip-row { display: flex; justify-content: space-between; gap: 0.8rem; margin-top: 0.18rem; }
 
-/* ==================== COLLAPSIBLE EXTRA DETAILS ==================== */
-.extra-drawer {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.extra-summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0.9rem 1.2rem;
-  font-size: 0.88rem;
-  font-weight: 600;
-  cursor: pointer;
-  user-select: none;
-}
-
-.extra-summary::-webkit-details-marker { display: none; }
-.extra-summary:hover { background: var(--surface-alt); border-radius: var(--radius); }
-.extra-drawer[open] .extra-summary { border-bottom: 1px solid var(--border); border-radius: var(--radius) var(--radius) 0 0; }
-
 .pill-soft {
   font-size: 0.75rem;
   font-weight: 600;
@@ -560,67 +634,11 @@ h1, h2, h3, p { margin: 0; }
   color: var(--muted);
 }
 
-.extra-body {
-  padding: 1.15rem 1.2rem;
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-}
-
-.hw-inline-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-}
-
-.hw-chip {
-  font-size: 0.75rem;
-  font-weight: 600;
-  padding: 0.2rem 0.55rem;
-  border-radius: 6px;
-  background: var(--surface-alt);
-  color: var(--muted);
-}
-.hw-chip.ok { color: var(--ok); background: color-mix(in srgb, var(--ok) 12%, transparent); }
-.hw-chip.err { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
-
 .two-col-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 1.15rem;
 }
-
-.subcard {
-  padding: 0.9rem;
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  border: 1px solid var(--border);
-}
-
-.checklist {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.42rem;
-}
-.checklist li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.42rem 0.55rem;
-  border-radius: 7px;
-  background: var(--surface);
-  font-size: 0.81rem;
-}
-.check-left { display: flex; align-items: center; gap: 0.45rem; }
-.check-icon { font-weight: 800; width: 16px; text-align: center; }
-.check-icon.pass { color: var(--ok); }
-.check-icon.wait { color: var(--warn); }
-.check-detail { font-size: 0.74rem; color: var(--muted); white-space: nowrap; }
 
 /* ==================== FORMS & PHASE CHIPS ==================== */
 .form-stack { display: flex; flex-direction: column; gap: 0.85rem; margin-top: 0.9rem; }

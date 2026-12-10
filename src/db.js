@@ -98,6 +98,11 @@ function initSchema() {
       firmware_version TEXT DEFAULT ''
     );
 
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
+
     CREATE INDEX IF NOT EXISTS idx_readings_epoch ON readings(epoch_ms DESC);
     CREATE INDEX IF NOT EXISTS idx_readings_session ON readings(session_id, epoch_ms ASC);
     CREATE INDEX IF NOT EXISTS idx_reading_values_rid ON reading_values(reading_id);
@@ -583,30 +588,33 @@ function ingestReading(payload, clientIp = '') {
 
   const totalReadings = db.prepare('SELECT COUNT(*) AS c FROM readings').get().c;
   const deviceState = getLatestDeviceState();
+  const readingObj = {
+    id: readingId,
+    timestamp_iso: timestampIso,
+    timestamp_wib: timestampWib,
+    epoch_ms: epochMs,
+    device_id: deviceId,
+    session_id: sessionId,
+    session_title: activeSession ? activeSession.title : null,
+    fermentation_phase: activeSession ? activeSession.fermentation_phase : null,
+    condition_group: activeSession ? activeSession.condition_group : null,
+    stage,
+    rssi,
+    ads1_ok: ads1Ok,
+    ads2_ok: ads2Ok,
+    relay_on: relayOn,
+    temp_c: tempC,
+    humidity_rh: humidityRh,
+    values: savedValues
+  };
+  const phaseRules = getPhaseRules();
 
   return {
-    reading: {
-      id: readingId,
-      timestamp_iso: timestampIso,
-      timestamp_wib: timestampWib,
-      epoch_ms: epochMs,
-      device_id: deviceId,
-      session_id: sessionId,
-      session_title: activeSession ? activeSession.title : null,
-      fermentation_phase: activeSession ? activeSession.fermentation_phase : null,
-      condition_group: activeSession ? activeSession.condition_group : null,
-      stage,
-      rssi,
-      ads1_ok: ads1Ok,
-      ads2_ok: ads2Ok,
-      relay_on: relayOn,
-      temp_c: tempC,
-      humidity_rh: humidityRh,
-      values: savedValues
-    },
+    reading: readingObj,
     total_readings: totalReadings,
     device: deviceState,
-    active_session: getActiveSession()
+    active_session: getActiveSession(),
+    classification: classifyReading(readingObj, phaseRules)
   };
 }
 
@@ -717,6 +725,217 @@ function calibrateBaselineFromLatest() {
   return { reading_id: latest.id, timestamp_wib: latest.timestamp_wib, baselines: updated };
 }
 
+const DEFAULT_PHASE_RULES = {
+  enabled: false,
+  metric: 'delta_v',
+  active_mq3: null,
+  active_mq2: null,
+  active_mq135: null,
+  overripe_mq137: null,
+  overripe_mq135: null,
+  source: 'none',
+  updated_at: null
+};
+
+function getPhaseRules() {
+  const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get('phase_rules');
+  if (!row) return { ...DEFAULT_PHASE_RULES };
+  try {
+    return { ...DEFAULT_PHASE_RULES, ...JSON.parse(row.value) };
+  } catch {
+    return { ...DEFAULT_PHASE_RULES };
+  }
+}
+
+function parseOptionalNum(v) {
+  if (v === '' || v === null || v === undefined) return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? Number(n.toFixed(4)) : null;
+}
+
+function savePhaseRules(input) {
+  const prev = getPhaseRules();
+  const next = {
+    enabled: input.enabled !== undefined ? Boolean(input.enabled) : prev.enabled,
+    metric: input.metric === 'value' ? 'value' : 'delta_v',
+    active_mq3: input.active_mq3 !== undefined ? parseOptionalNum(input.active_mq3) : prev.active_mq3,
+    active_mq2: input.active_mq2 !== undefined ? parseOptionalNum(input.active_mq2) : prev.active_mq2,
+    active_mq135: input.active_mq135 !== undefined ? parseOptionalNum(input.active_mq135) : prev.active_mq135,
+    overripe_mq137: input.overripe_mq137 !== undefined ? parseOptionalNum(input.overripe_mq137) : prev.overripe_mq137,
+    overripe_mq135: input.overripe_mq135 !== undefined ? parseOptionalNum(input.overripe_mq135) : prev.overripe_mq135,
+    source: input.source || 'manual',
+    updated_at: new Date().toISOString()
+  };
+
+  db.prepare(`
+    INSERT INTO app_settings (key, value) VALUES ('phase_rules', ?)
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `).run(JSON.stringify(next));
+
+  return next;
+}
+
+function autoComputePhaseRulesFromDb() {
+  const rows = db.prepare(`
+    SELECT s.fermentation_phase, rv.sensor_key, rv.value, rv.delta_v
+    FROM readings r
+    JOIN sessions s ON s.id = r.session_id
+    JOIN reading_values rv ON rv.reading_id = r.id
+    WHERE r.stage IN ('sampling', 'monitoring')
+      AND rv.sensor_key IN ('mq3', 'mq2', 'mq135', 'mq137')
+  `).all();
+
+  const buckets = {
+    awal: { mq3: [], mq2: [], mq135: [], mq137: [] },
+    aktif: { mq3: [], mq2: [], mq135: [], mq137: [] },
+    lewat: { mq3: [], mq2: [], mq135: [], mq137: [] }
+  };
+
+  let hasDelta = 0;
+  let totalRows = 0;
+
+  for (const r of rows) {
+    const p = String(r.fermentation_phase || '').toLowerCase();
+    let bucket = null;
+    if (p.includes('lewat') || p.includes('over')) bucket = 'lewat';
+    else if (p.includes('aktif') || p.includes('matang')) bucket = 'aktif';
+    else if (p.includes('awal')) bucket = 'awal';
+    if (!bucket || !buckets[bucket][r.sensor_key]) continue;
+
+    totalRows++;
+    if (Number.isFinite(r.delta_v)) hasDelta++;
+    buckets[bucket][r.sensor_key].push({ value: r.value, delta_v: r.delta_v });
+  }
+
+  const missing = [];
+  if (!buckets.awal.mq3.length) missing.push('Fase Awal');
+  if (!buckets.aktif.mq3.length) missing.push('Fase Aktif');
+  if (!buckets.lewat.mq137.length && !buckets.lewat.mq135.length) missing.push('Fase Lewat Matang');
+
+  if (missing.length) {
+    throw new Error(`Data sesi belum lengkap untuk hitung otomatis. Belum ada data untuk: ${missing.join(', ')}.`);
+  }
+
+  const metric = hasDelta >= totalRows * 0.5 ? 'delta_v' : 'value';
+  const avgOf = (arr) => {
+    const nums = arr.map((x) => x[metric]).filter(Number.isFinite);
+    if (!nums.length) return null;
+    return nums.reduce((a, b) => a + b, 0) / nums.length;
+  };
+  const mid = (a, b) => (a !== null && b !== null ? Number(((a + b) / 2).toFixed(3)) : null);
+
+  const means = {
+    awal: {
+      mq3: avgOf(buckets.awal.mq3),
+      mq2: avgOf(buckets.awal.mq2),
+      mq135: avgOf(buckets.awal.mq135),
+      mq137: avgOf(buckets.awal.mq137)
+    },
+    aktif: {
+      mq3: avgOf(buckets.aktif.mq3),
+      mq2: avgOf(buckets.aktif.mq2),
+      mq135: avgOf(buckets.aktif.mq135),
+      mq137: avgOf(buckets.aktif.mq137)
+    },
+    lewat: {
+      mq3: avgOf(buckets.lewat.mq3),
+      mq2: avgOf(buckets.lewat.mq2),
+      mq135: avgOf(buckets.lewat.mq135),
+      mq137: avgOf(buckets.lewat.mq137)
+    }
+  };
+
+  const rules = savePhaseRules({
+    enabled: true,
+    metric,
+    active_mq3: mid(means.awal.mq3, means.aktif.mq3),
+    active_mq2: mid(means.awal.mq2, means.aktif.mq2),
+    active_mq135: mid(means.awal.mq135, means.aktif.mq135),
+    overripe_mq137: mid(means.aktif.mq137, means.lewat.mq137),
+    overripe_mq135: mid(means.aktif.mq135, means.lewat.mq135),
+    source: 'auto_db'
+  });
+
+  return { rules, means };
+}
+
+function classifyReading(reading, rules) {
+  if (!rules || !rules.enabled) {
+    return {
+      phase: 'Belum Diatur',
+      level: 'idle',
+      reason: 'Kumpulkan data 3 fase dulu, lalu klik "Atur Batas" untuk mengaktifkan klasifikasi otomatis.'
+    };
+  }
+  if (!reading || !reading.values) {
+    return {
+      phase: 'Menunggu Data',
+      level: 'idle',
+      reason: 'Belum ada pembacaan sensor dari ESP32-C3.'
+    };
+  }
+
+  const metric = rules.metric === 'value' ? 'value' : 'delta_v';
+  const metricLabel = metric === 'delta_v' ? 'ΔV' : 'V';
+  const valOf = (key) => {
+    const entry = reading.values[key];
+    if (!entry) return null;
+    return Number.isFinite(entry[metric]) ? entry[metric] : null;
+  };
+
+  const mq3 = valOf('mq3');
+  const mq2 = valOf('mq2');
+  const mq135 = valOf('mq135');
+  const mq137 = valOf('mq137');
+
+  if (metric === 'delta_v' && mq3 === null && mq2 === null && mq135 === null && mq137 === null) {
+    return {
+      phase: 'Perlu Baseline',
+      level: 'idle',
+      reason: 'Aturan memakai ΔV — klik "Kalibrasi Baseline" di udara bersih dulu.'
+    };
+  }
+
+  const overHits = [];
+  if (rules.overripe_mq137 !== null && mq137 !== null && mq137 >= rules.overripe_mq137) {
+    overHits.push(`MQ-137 ${metricLabel} ${mq137.toFixed(3)}V ≥ ${rules.overripe_mq137}V`);
+  }
+  if (rules.overripe_mq135 !== null && mq135 !== null && mq135 >= rules.overripe_mq135) {
+    overHits.push(`MQ-135 ${metricLabel} ${mq135.toFixed(3)}V ≥ ${rules.overripe_mq135}V`);
+  }
+  if (overHits.length) {
+    return {
+      phase: 'Fase Lewat Matang',
+      level: 'overripe',
+      reason: `Amonia/VOC tinggi (${overHits.join(', ')})`
+    };
+  }
+
+  const activeHits = [];
+  if (rules.active_mq3 !== null && mq3 !== null && mq3 >= rules.active_mq3) {
+    activeHits.push(`MQ-3 ${metricLabel} ${mq3.toFixed(3)}V ≥ ${rules.active_mq3}V`);
+  }
+  if (rules.active_mq2 !== null && mq2 !== null && mq2 >= rules.active_mq2) {
+    activeHits.push(`MQ-2 ${metricLabel} ${mq2.toFixed(3)}V ≥ ${rules.active_mq2}V`);
+  }
+  if (rules.active_mq135 !== null && mq135 !== null && mq135 >= rules.active_mq135) {
+    activeHits.push(`MQ-135 ${metricLabel} ${mq135.toFixed(3)}V ≥ ${rules.active_mq135}V`);
+  }
+  if (activeHits.length) {
+    return {
+      phase: 'Fase Aktif',
+      level: 'active',
+      reason: `Fermentasi optimal (${activeHits.join(', ')})`
+    };
+  }
+
+  return {
+    phase: 'Fase Awal',
+    level: 'early',
+    reason: `Semua sensor masih di bawah ambang batas Fase Aktif (${metricLabel}).`
+  };
+}
+
 function getSummary() {
   checkSessionAutoTransition();
   const totalReadings = db.prepare('SELECT COUNT(*) AS c FROM readings').get().c;
@@ -726,6 +945,8 @@ function getSummary() {
   const device = getLatestDeviceState();
   const activeSession = getActiveSession();
   const latestReading = queryReadings({ limit: 1, offset: 0, order: 'DESC' }).rows[0] || null;
+  const phaseRules = getPhaseRules();
+  const classification = classifyReading(latestReading, phaseRules);
 
   // Target matrix: group sessions by fermentation_phase + condition_group
   const targetMatrix = db.prepare(`
@@ -756,6 +977,8 @@ function getSummary() {
     },
     active_session: activeSession,
     latest_reading: latestReading,
+    phase_rules: phaseRules,
+    classification,
     target_progress: {
       min_total_data: 200,
       current_total_data: totalReadings,
@@ -948,6 +1171,10 @@ module.exports = {
   ingestReading,
   queryReadings,
   calibrateBaselineFromLatest,
+  getPhaseRules,
+  savePhaseRules,
+  autoComputePhaseRulesFromDb,
+  classifyReading,
   getSummary,
   deleteReading,
   buildRawCsv,

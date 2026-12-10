@@ -14,13 +14,10 @@
     dbPageLimit: 50,
     dbFilterSession: '',
     dbFilterStage: '',
-    dbTotalFiltered: 0,
-    everExportedCsv: localStorage.getItem('enose_csv_exported') === '1',
-    everSawResponse: false
+    dbTotalFiltered: 0
   };
 
   let lineChart = null;
-  let radarChart = null;
   let eventSource = null;
 
   const $ = (sel) => document.querySelector(sel);
@@ -96,11 +93,7 @@
       document.documentElement.dataset.theme = saved;
     }
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const rerenderCharts = () => {
-      lineChart?.render();
-      radarChart?.render();
-    };
-    mq.addEventListener('change', rerenderCharts);
+    mq.addEventListener('change', () => lineChart?.render());
 
     $('#btn-theme-toggle').addEventListener('click', () => {
       const current = document.documentElement.dataset.theme;
@@ -108,7 +101,7 @@
       const next = isDarkNow ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
       localStorage.setItem('enose_theme', next);
-      rerenderCharts();
+      lineChart?.render();
     });
   }
 
@@ -121,10 +114,7 @@
       panel.classList.toggle('active', panel.id === `tab-${tabName}`);
     }
     if (tabName === 'monitor') {
-      setTimeout(() => {
-        lineChart?.render();
-        radarChart?.render();
-      }, 20);
+      setTimeout(() => lineChart?.render(), 20);
     } else if (tabName === 'database') {
       loadDatabaseTable();
     } else if (tabName === 'acquisition') {
@@ -140,6 +130,31 @@
       panel.classList.toggle('active', panel.id === `subtab-${subName}`);
     }
     if (subName === 'db-view') loadDatabaseTable();
+  }
+
+  // ==================== LIVE PHASE STATUS CARD ====================
+  function renderPhaseStatus() {
+    const cls = state.summary?.classification || {
+      phase: 'Belum Diatur',
+      level: 'idle',
+      reason: 'Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.'
+    };
+    const card = $('#phase-status-card');
+    card.className = `phase-card ${cls.level || 'idle'}`;
+    $('#phase-status-name').textContent = cls.phase || 'Belum Diatur';
+    $('#phase-status-reason').textContent = cls.reason || '';
+  }
+
+  function openRulesDialog() {
+    const r = state.summary?.phase_rules || {};
+    $('#rf-enabled').checked = Boolean(r.enabled);
+    $('#rf-metric').value = r.metric === 'value' ? 'value' : 'delta_v';
+    $('#rf-act-mq3').value = r.active_mq3 ?? '';
+    $('#rf-act-mq2').value = r.active_mq2 ?? '';
+    $('#rf-act-mq135').value = r.active_mq135 ?? '';
+    $('#rf-over-mq137').value = r.overripe_mq137 ?? '';
+    $('#rf-over-mq135').value = r.overripe_mq135 ?? '';
+    $('#rules-dialog').showModal();
   }
 
   // ==================== RENDER SUMMARY ====================
@@ -174,25 +189,6 @@
     // Subtab sensor badge
     $('#subtab-sensor-count').textContent = String(activeSensors.length);
 
-    // Hardware details (inside collapsible drawer)
-    const ads1El = $('#hw-ads1');
-    const ads2El = $('#hw-ads2');
-    const relayChip = $('#hw-relay');
-    if (dev.last_seen_ms > 0) {
-      ads1El.textContent = `ADS1 0x48: ${dev.ads1_ok ? 'OK' : 'ERR'}`;
-      ads1El.className = `hw-chip ${dev.ads1_ok ? 'ok' : 'err'}`;
-      ads2El.textContent = `ADS2 0x49: ${dev.ads2_ok ? 'OK' : 'ERR'}`;
-      ads2El.className = `hw-chip ${dev.ads2_ok ? 'ok' : 'err'}`;
-    } else {
-      ads1El.textContent = 'ADS1 0x48: —';
-      ads2El.textContent = 'ADS2 0x49: —';
-    }
-    relayChip.textContent = `Relay K1: ${dev.relay_actual ? 'ON' : (dev.relay_desired ? 'PENDING' : 'OFF')}`;
-    relayChip.className = `hw-chip ${dev.relay_actual ? 'ok' : ''}`;
-    $('#kpi-device-ip').textContent = dev.ip_address
-      ? `IP: ${dev.ip_address} (${dev.rssi ?? '?'} dBm)`
-      : 'IP: —';
-
     if (dev.sample_interval_ms) {
       const sel = $('#select-interval');
       if (Array.from(sel.options).some((o) => Number(o.value) === Number(dev.sample_interval_ms))) {
@@ -200,20 +196,13 @@
       }
     }
 
-    if (s.latest_reading && (s.latest_reading.temp_c != null || s.latest_reading.humidity_rh != null)) {
-      const t = s.latest_reading.temp_c != null ? `${s.latest_reading.temp_c.toFixed(1)}°C` : '—';
-      const rh = s.latest_reading.humidity_rh != null ? `${s.latest_reading.humidity_rh.toFixed(1)}%` : '—';
-      $('#kpi-env-foot').textContent = `· ${t} / ${rh}`;
-    }
-
+    renderPhaseStatus();
     renderActiveSessionBanner();
     renderSensorCards();
     renderChartLegend();
-    renderChecklist();
     renderSensorManager();
     renderTargetMatrix();
     renderSetupUrls();
-    radarChart?.setData(activeSensors, s.latest_reading);
   }
 
   // ==================== SESSION BANNER ====================
@@ -263,7 +252,6 @@
       const delta = rv?.delta_v;
       const hasVal = Number.isFinite(val);
       const isSpike = Number.isFinite(delta) && Math.abs(delta) >= (s.alert_delta || 0.12);
-      if (isSpike) state.everSawResponse = true;
 
       let deltaHtml = '';
       if (Number.isFinite(delta)) {
@@ -350,49 +338,6 @@
     state.chartRows = (res.rows || []).reverse();
     updateMainChart();
     renderSensorCards();
-  }
-
-  // ==================== CHECKLIST ====================
-  function renderChecklist() {
-    const s = state.summary;
-    if (!s) return;
-    const mandatoryCount = s.mandatory_mq_count || 0;
-    const hasData = (s.total_readings || 0) > 0;
-    const growingData = (s.total_readings || 0) >= 2;
-
-    let changedResponse = state.everSawResponse;
-    if (!changedResponse && state.chartRows.length >= 2) {
-      for (const sensor of (s.sensors || []).filter((x) => x.is_active === 1)) {
-        const vals = state.chartRows.map((r) => r.values?.[sensor.sensor_key]?.value).filter(Number.isFinite);
-        if (vals.length >= 2 && (Math.max(...vals) - Math.min(...vals)) >= 0.05) {
-          changedResponse = true;
-          break;
-        }
-      }
-    }
-
-    const items = [
-      { pass: mandatoryCount >= 4, label: '1. Minimal 4 sensor MQ wajib', detail: `${mandatoryCount} aktif` },
-      { pass: true, label: '2. Bisa tambah sensor baru', detail: 'Siap' },
-      { pass: Boolean(s.device?.is_online) || hasData, label: '3. Alat menyala & membaca', detail: s.device?.is_online ? 'Online' : (hasData ? 'Terbaca' : 'Menunggu') },
-      { pass: changedResponse, label: '4. Respons saat ditiup / gas korek', detail: changedResponse ? 'Terdeteksi' : 'Uji tiup' },
-      { pass: growingData, label: '5. Data masuk & bertambah di DB', detail: `${s.total_readings} baris` },
-      { pass: hasData, label: '6. Grafik tampil dari DB', detail: `${state.chartRows.length} titik` },
-      { pass: state.everExportedCsv && hasData, label: '7. Ekspor CSV percobaan', detail: state.everExportedCsv ? 'Sudah' : 'Klik CSV' }
-    ];
-
-    const passed = items.filter((x) => x.pass).length;
-    $('#checklist-summary-pill').textContent = `${passed}/7 siap`;
-
-    $('#checklist-list').innerHTML = items.map((it) => `
-      <li>
-        <div class="check-left">
-          <span class="check-icon ${it.pass ? 'pass' : 'wait'}">${it.pass ? '✓' : '○'}</span>
-          <span>${escapeHtml(it.label)}</span>
-        </div>
-        <span class="check-detail tabular">${escapeHtml(it.detail)}</span>
-      </li>
-    `).join('');
   }
 
   // ==================== TARGET MATRIX & SESSIONS ====================
@@ -689,6 +634,7 @@
         state.summary.device = msg.device;
         state.summary.active_session = msg.active_session;
         state.summary.latest_reading = msg.reading;
+        if (msg.classification) state.summary.classification = msg.classification;
 
         const isMatchingSession = state.chartWindow === 'session'
           && String(msg.reading.session_id || '') === String(state.chartSessionId);
@@ -735,14 +681,6 @@
       btn.addEventListener('click', () => switchSubtab(btn.dataset.subtab));
     }
 
-    // Re-render radar chart when collapsible drawer opens
-    $('#extra-details').addEventListener('toggle', (e) => {
-      if (e.target.open) {
-        setTimeout(() => radarChart?.render(), 30);
-      }
-    });
-
-    // Quick phase selector chips
     for (const chip of $$('#phase-chips .phase-chip')) {
       chip.addEventListener('click', () => {
         for (const c of $$('#phase-chips .phase-chip')) c.classList.remove('active');
@@ -750,6 +688,43 @@
         $('#sess-phase').value = chip.dataset.phase;
       });
     }
+
+    $('#btn-open-rules').addEventListener('click', openRulesDialog);
+    $('#rf-cancel').addEventListener('click', () => $('#rules-dialog').close());
+
+    $('#btn-auto-rules').addEventListener('click', async () => {
+      try {
+        const res = await api('/api/phase-rules/auto', { method: 'POST', body: '{}' });
+        toast('Ambang batas fase berhasil dihitung otomatis dari database!');
+        state.summary.phase_rules = res.rules;
+        openRulesDialog();
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+
+    $('#rules-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        enabled: $('#rf-enabled').checked,
+        metric: $('#rf-metric').value,
+        active_mq3: $('#rf-act-mq3').value,
+        active_mq2: $('#rf-act-mq2').value,
+        active_mq135: $('#rf-act-mq135').value,
+        overripe_mq137: $('#rf-over-mq137').value,
+        overripe_mq135: $('#rf-over-mq135').value,
+        source: 'manual'
+      };
+      try {
+        await api('/api/phase-rules', { method: 'POST', body: JSON.stringify(body) });
+        toast('Aturan klasifikasi fase disimpan!');
+        $('#rules-dialog').close();
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
 
     $('#btn-open-add-sensor').addEventListener('click', () => openSensorDialog(null));
     $('#btn-add-sensor-tab').addEventListener('click', () => openSensorDialog(null));
@@ -759,9 +734,6 @@
 
     document.addEventListener('click', (e) => {
       if (e.target.closest('a[href*="/api/export/"]')) {
-        state.everExportedCsv = true;
-        localStorage.setItem('enose_csv_exported', '1');
-        renderChecklist();
         toast('Mengunduh CSV...');
       }
     });
@@ -921,7 +893,6 @@
     initTheme();
     setupDialogFallbacks();
     lineChart = new window.ENoseCharts.LineChart($('#main-line-chart'), $('#chart-tooltip'));
-    radarChart = new window.ENoseCharts.RadarChart($('#radar-chart'));
     bindEvents();
 
     try {
