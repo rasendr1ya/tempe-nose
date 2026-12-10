@@ -19,12 +19,14 @@
  * =========================================================================
  */
 
+#include "secrets.h"
+
 #define ENABLE_BLYNK 0  // Ubah ke 1 jika ingin tetap kirim ke Blynk bersamaan
 
 #if ENABLE_BLYNK
-  #define BLYNK_TEMPLATE_ID   "TMPL6mXQTyhyV"
-  #define BLYNK_TEMPLATE_NAME "E Nose Tempe"
-  #define BLYNK_AUTH_TOKEN    "aSOPJeaKzETCyj62tR74lf_G0hh_hnvg"
+  #define BLYNK_TEMPLATE_ID   SECRET_BLYNK_TEMPLATE_ID
+  #define BLYNK_TEMPLATE_NAME SECRET_BLYNK_TEMPLATE_NAME
+  #define BLYNK_AUTH_TOKEN    SECRET_BLYNK_AUTH_TOKEN
   #define BLYNK_PRINT         Serial
   #include <BlynkSimpleEsp32.h>
 #endif
@@ -35,12 +37,13 @@
 #include <Adafruit_ADS1X15.h>
 
 // ===================== KONFIGURASI WI-FI & SERVER =====================
-const char* WIFI_SSID = "Hape Elit Kuota Sulit";
-const char* WIFI_PASS = "gajiguruhonorer";
+// Nilai asli disimpan di secrets.h (lihat secrets.example.h)
+const char* WIFI_SSID = SECRET_WIFI_SSID;
+const char* WIFI_PASS = SECRET_WIFI_PASS;
 
-// PENTING: Ganti IP di bawah dengan IP Laptop yang tampil di terminal server
+// PENTING: Ganti IP di secrets.h dengan IP Laptop yang tampil di terminal server
 // atau di tombol "Koneksi ESP32" pada Web Dashboard (contoh: 192.168.43.100)
-const char* DASHBOARD_URL = "http://10.104.106.112:3000/api/ingest";
+const char* DASHBOARD_URL = SECRET_DASHBOARD_URL;
 const char* DEVICE_ID     = "enose-esp32c3-01";
 const char* FW_VERSION    = "2.0.0";
 

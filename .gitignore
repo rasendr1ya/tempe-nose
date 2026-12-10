@@ -3,3 +3,4 @@ node_modules/
 dashboard/data/*.db
 dashboard/data/*.db-wal
 dashboard/data/*.db-shm
+firmware/**/secrets.h
