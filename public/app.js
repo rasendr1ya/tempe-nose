@@ -134,12 +134,20 @@
 
   // ==================== LIVE PHASE STATUS CARD ====================
   function renderPhaseStatus() {
+    const isOnline = Boolean(state.summary?.device?.is_online);
+    const card = $('#phase-status-card');
+    if (!isOnline) {
+      card.className = 'phase-card idle';
+      $('#phase-status-name').textContent = '—';
+      $('#phase-status-reason').textContent = 'ESP32 offline — hubungkan alat untuk memantau fase fermentasi secara realtime.';
+      return;
+    }
+
     const cls = state.summary?.classification || {
       phase: 'Belum Diatur',
       level: 'idle',
       reason: 'Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.'
     };
-    const card = $('#phase-status-card');
     card.className = `phase-card ${cls.level || 'idle'}`;
     $('#phase-status-name').textContent = cls.phase || 'Belum Diatur';
     $('#phase-status-reason').textContent = cls.reason || '';
@@ -176,9 +184,9 @@
     $('#kpi-total-readings').textContent = String(s.total_readings);
     const pct = Math.min(100, Math.round((s.total_readings / 200) * 100));
     $('#kpi-progress-bar').style.width = `${pct}%`;
-    $('#kpi-last-update').textContent = s.latest_reading
+    $('#kpi-last-update').textContent = (dev.is_online && s.latest_reading)
       ? `${s.latest_reading.timestamp_wib}`
-      : 'Menunggu ESP32...';
+      : '—';
 
     // Relay toggle button
     const relayBtn = $('#btn-relay-toggle');
@@ -200,6 +208,7 @@
     renderActiveSessionBanner();
     renderSensorCards();
     renderChartLegend();
+    updateMainChart();
     renderSensorManager();
     renderTargetMatrix();
     renderSetupUrls();
@@ -244,17 +253,20 @@
   function renderSensorCards() {
     const grid = $('#sensor-cards-grid');
     const activeSensors = state.sensors.filter((x) => x.is_active === 1);
-    const latest = state.summary?.latest_reading;
+    const isOnline = Boolean(state.summary?.device?.is_online);
+    const latest = isOnline ? state.summary?.latest_reading : null;
 
     grid.innerHTML = activeSensors.map((s) => {
       const rv = latest?.values?.[s.sensor_key];
       const val = rv?.value;
       const delta = rv?.delta_v;
-      const hasVal = Number.isFinite(val);
-      const isSpike = Number.isFinite(delta) && Math.abs(delta) >= (s.alert_delta || 0.12);
+      const hasVal = isOnline && Number.isFinite(val);
+      const isSpike = isOnline && Number.isFinite(delta) && Math.abs(delta) >= (s.alert_delta || 0.12);
 
       let deltaHtml = '';
-      if (Number.isFinite(delta)) {
+      if (!isOnline) {
+        deltaHtml = '<span class="delta-pill tabular">—</span>';
+      } else if (Number.isFinite(delta)) {
         const sign = delta >= 0 ? '+' : '';
         deltaHtml = `<span class="delta-pill ${isSpike ? 'spike' : ''} tabular">${sign}${delta.toFixed(3)} ${escapeHtml(s.unit)}</span>`;
       } else {
@@ -274,7 +286,7 @@
           <div class="sensor-val-row">
             <div class="tabular">
               <span class="sensor-big-val">${hasVal ? val.toFixed(3) : '—'}</span>
-              <span class="sensor-unit">${escapeHtml(s.unit)}</span>
+              ${hasVal ? `<span class="sensor-unit">${escapeHtml(s.unit)}</span>` : ''}
             </div>
             ${deltaHtml}
           </div>
@@ -284,7 +296,7 @@
       `;
     }).join('');
 
-    const recent = state.chartRows.slice(-40);
+    const recent = isOnline ? state.chartRows.slice(-40) : [];
     for (const s of activeSensors) {
       const cvs = grid.querySelector(`canvas[data-spark="${CSS.escape(s.sensor_key)}"]`);
       if (!cvs) continue;
@@ -320,10 +332,17 @@
 
   function updateMainChart() {
     if (!lineChart) return;
+    const isOnline = Boolean(state.summary?.device?.is_online);
     const activeSensors = state.sensors
       .filter((x) => x.is_active === 1)
       .map((s) => ({ ...s, visible: !state.hiddenSeries.has(s.sensor_key) }));
-    lineChart.setData(state.chartRows, activeSensors, state.chartMetric);
+
+    // Saat offline di mode live monitoring, kosongkan grafik agar jelas tidak ada data live.
+    // Jika user sengaja memilih "Per sesi" untuk melihat riwayat sesi tersimpan, tetap tampilkan.
+    const hideBecauseOffline = !isOnline && state.chartWindow !== 'session';
+    const rowsToShow = hideBecauseOffline ? [] : state.chartRows;
+    const msg = hideBecauseOffline ? 'ESP32 Offline — hubungkan alat untuk melihat grafik realtime.' : '';
+    lineChart.setData(rowsToShow, activeSensors, state.chartMetric, msg);
   }
 
   async function loadChartData() {

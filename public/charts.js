@@ -39,6 +39,7 @@
       this.rows = [];
       this.series = [];
       this.metric = 'value';
+      this.emptyMessage = '';
       this.hoverIndex = -1;
       this.pad = { top: 18, right: 20, bottom: 34, left: 58 };
 
@@ -53,10 +54,15 @@
       this.ro.observe(canvas);
     }
 
-    setData(rows, series, metric) {
+    setData(rows, series, metric, emptyMessage = '') {
       this.rows = rows || [];
       this.series = series || [];
       this.metric = metric || 'value';
+      this.emptyMessage = emptyMessage || '';
+      if (!this.rows.length) {
+        this.hoverIndex = -1;
+        if (this.tooltipEl) this.tooltipEl.classList.add('hidden');
+      }
       this.render();
     }
 
@@ -152,7 +158,7 @@
         ctx.textBaseline = 'middle';
         ctx.fillText(
           !this.rows.length
-            ? 'Menunggu data sensor masuk ke database SQLite dari ESP32-C3...'
+            ? (this.emptyMessage || 'Menunggu data sensor masuk ke database SQLite dari ESP32-C3...')
             : 'Pilih minimal satu sensor pada legenda di atas.',
           left + plotW / 2,
           top + plotH / 2
