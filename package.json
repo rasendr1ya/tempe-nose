@@ -1,0 +1,12 @@
+{
+  "name": "enose-tempe-dashboard",
+  "version": "1.0.0",
+  "description": "Web Dashboard & SQLite Database for Electronic Nose (ESP32-C3 + ADS1115 + MQ Array) — Klasifikasi Fase Fermentasi Tempe (FP IoT ITS)",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node --no-warnings src/server.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  }
+}
