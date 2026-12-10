@@ -380,7 +380,7 @@ const server = http.createServer(async (req, res) => {
 
     // --- Download Arduino Firmware directly from Dashboard ---
     if (method === 'GET' && pathname === '/api/firmware/ino') {
-      const inoPath = path.join(__dirname, '..', 'firmware', 'enose_esp32c3', 'enose_esp32c3.ino');
+      const inoPath = path.join(__dirname, '..', '..', 'firmware', 'enose_esp32c3', 'enose_esp32c3.ino');
       if (!fs.existsSync(inoPath)) {
         return sendError(res, 404, 'File firmware tidak ditemukan');
       }

@@ -1,5 +1,5 @@
 prv/
 node_modules/
-data/*.db
-data/*.db-wal
-data/*.db-shm
+dashboard/data/*.db
+dashboard/data/*.db-wal
+dashboard/data/*.db-shm
