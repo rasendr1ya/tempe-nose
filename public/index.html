@@ -152,14 +152,15 @@
 
           <form id="session-form" class="form-stack">
             <div class="field">
-              <label>Pilih Cepat Fase Fermentasi</label>
+              <label>Fase Fermentasi</label>
               <div class="chip-row" id="phase-chips">
                 <button type="button" class="phase-chip active" data-phase="Fase Awal">Fase Awal</button>
                 <button type="button" class="phase-chip" data-phase="Fase Aktif">Fase Aktif</button>
                 <button type="button" class="phase-chip" data-phase="Fase Lewat Matang">Lewat Matang</button>
-                <button type="button" class="phase-chip" data-phase="Udara Bersih">Udara Bersih</button>
+                <button type="button" class="phase-chip" data-phase="__custom__">Custom</button>
               </div>
-              <input id="sess-phase" name="fermentation_phase" type="text" required value="Fase Awal" placeholder="Atau ketik label fase sendiri">
+              <input id="sess-phase" name="fermentation_phase" type="hidden" value="Fase Awal">
+              <input id="sess-phase-custom" type="text" class="hidden" placeholder="Ketik nama fase custom (mis. Udara Bersih, 12 Jam)">
             </div>
 
             <div class="form-row">
@@ -208,7 +209,7 @@
               <h2 id="matrix-heading" class="card-title">Progres Target Final</h2>
               <p class="muted">Target: ≥200 data &amp; ≥5 pengulangan per kondisi</p>
             </div>
-            <a href="/api/export/recap-csv" class="btn btn-outline btn-sm">CSV Rekap</a>
+            <a href="/api/export/csv" class="btn btn-outline btn-sm">Unduh CSV</a>
           </div>
           <div tabindex="0" role="region" aria-labelledby="matrix-heading" class="table-wrapper compact-table">
             <table>
@@ -269,8 +270,7 @@
             <p id="db-table-meta" class="muted">Memuat data...</p>
           </div>
           <div class="btn-row">
-            <a id="btn-export-filtered" href="/api/export/csv" class="btn btn-primary btn-sm">Unduh CSV Mentah</a>
-            <a href="/api/export/recap-csv" class="btn btn-outline btn-sm">Unduh CSV Rekap</a>
+            <a id="btn-export-filtered" href="/api/export/csv" class="btn btn-primary btn-sm">Unduh CSV</a>
           </div>
         </div>
 
@@ -501,7 +501,7 @@
 
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
-  <script src="/charts.js?v=4"></script>
-  <script src="/app.js?v=4"></script>
+  <script src="/charts.js?v=5"></script>
+  <script src="/app.js?v=5"></script>
 </body>
 </html>

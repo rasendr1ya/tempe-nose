@@ -704,9 +704,23 @@
       chip.addEventListener('click', () => {
         for (const c of $$('#phase-chips .phase-chip')) c.classList.remove('active');
         chip.classList.add('active');
-        $('#sess-phase').value = chip.dataset.phase;
+        const customInput = $('#sess-phase-custom');
+        if (chip.dataset.phase === '__custom__') {
+          customInput.classList.remove('hidden');
+          customInput.required = true;
+          $('#sess-phase').value = customInput.value.trim();
+          customInput.focus();
+        } else {
+          customInput.classList.add('hidden');
+          customInput.required = false;
+          $('#sess-phase').value = chip.dataset.phase;
+        }
       });
     }
+
+    $('#sess-phase-custom').addEventListener('input', (e) => {
+      $('#sess-phase').value = e.target.value.trim();
+    });
 
     $('#btn-open-rules').addEventListener('click', openRulesDialog);
     $('#rf-cancel').addEventListener('click', () => $('#rules-dialog').close());
@@ -845,9 +859,18 @@
     $('#session-form').addEventListener('submit', async (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
+      const activeChip = $('#phase-chips .phase-chip.active');
+      const phaseVal = activeChip?.dataset.phase === '__custom__'
+        ? $('#sess-phase-custom').value.trim()
+        : (activeChip?.dataset.phase || fd.get('fermentation_phase'));
+      if (!phaseVal) {
+        toast('Isi nama fase custom terlebih dahulu.', true);
+        $('#sess-phase-custom').focus();
+        return;
+      }
       const body = {
         sample_label: fd.get('sample_label'),
-        fermentation_phase: fd.get('fermentation_phase'),
+        fermentation_phase: phaseVal,
         condition_group: fd.get('condition_group'),
         trial_number: Number(fd.get('trial_number')) || 1,
         sample_duration_sec: Number(fd.get('sample_duration_sec')) || 60,

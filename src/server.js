@@ -356,7 +356,7 @@ const server = http.createServer(async (req, res) => {
       };
       const csv = store.buildRawCsv(filters);
       const tag = filters.session_id ? `sesi${filters.session_id}_` : '';
-      const filename = `enose_tempe_raw_${tag}${fileStamp()}.csv`;
+      const filename = `enose_tempe_${tag}${fileStamp()}.csv`;
       res.writeHead(200, {
         'Content-Type': 'text/csv; charset=utf-8',
         'Content-Disposition': `attachment; filename="${filename}"`,
