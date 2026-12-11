@@ -921,6 +921,24 @@
       loadDatabaseTable();
     });
     $('#btn-db-reload').addEventListener('click', () => loadDatabaseTable());
+    $('#btn-clear-db').addEventListener('click', async () => {
+      const ok = await confirmModal(
+        'Bersihkan Seluruh Database?',
+        'Semua baris data sensor (termasuk data monitoring bebas) dan seluruh riwayat sesi akan dihapus permanen dari SQLite. Pengaturan sensor tetap aman.'
+      );
+      if (!ok) return;
+      try {
+        await api('/api/database/clear', { method: 'POST', body: '{}' });
+        state.dbPageOffset = 0;
+        state.dbFilterSession = '';
+        state.chartSessionId = '';
+        $('#filter-session').value = '';
+        toast('Seluruh data & sesi di database berhasil dibersihkan!');
+        await refreshAll();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
     $('#btn-prev-page').addEventListener('click', () => {
       state.dbPageOffset = Math.max(0, state.dbPageOffset - state.dbPageLimit);
       loadDatabaseTable();

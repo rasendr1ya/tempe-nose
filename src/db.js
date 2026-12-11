@@ -993,6 +993,22 @@ function deleteReading(id) {
   return { deleted: true, id };
 }
 
+function clearDatabase() {
+  db.exec('BEGIN');
+  try {
+    db.exec('DELETE FROM reading_values;');
+    db.exec('DELETE FROM readings;');
+    db.exec('DELETE FROM sessions;');
+    db.exec("DELETE FROM sqlite_sequence WHERE name IN ('readings', 'reading_values', 'sessions');");
+    db.prepare('UPDATE device_state SET relay_desired = 0').run();
+    db.exec('COMMIT');
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+  return { cleared: true };
+}
+
 function escapeCsv(val) {
   if (val === null || val === undefined) return '';
   const str = String(val);
@@ -1177,6 +1193,7 @@ module.exports = {
   classifyReading,
   getSummary,
   deleteReading,
+  clearDatabase,
   buildRawCsv,
   buildRecapCsv
 };

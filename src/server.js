@@ -302,6 +302,13 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, ...del });
     }
 
+    // --- Clear Entire Database (readings + sessions, keeps sensor config) ---
+    if (method === 'POST' && pathname === '/api/database/clear') {
+      const resClear = store.clearDatabase();
+      broadcast('state_changed', { summary: store.getSummary() });
+      return sendJson(res, 200, { ok: true, ...resClear });
+    }
+
     // --- Sessions CRUD ---
     if (method === 'GET' && pathname === '/api/sessions') {
       return sendJson(res, 200, { ok: true, sessions: store.listSessions(), active_session: store.getActiveSession() });
