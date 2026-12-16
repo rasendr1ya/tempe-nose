@@ -4,8 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = path.join(DATA_DIR, 'enose.db');
+const DEFAULT_DATA_DIR = path.join(__dirname, '..', 'data');
+const DB_PATH = process.env.DB_PATH
+  ? path.resolve(process.env.DB_PATH)
+  : path.join(DEFAULT_DATA_DIR, 'enose.db');
+const DATA_DIR = path.dirname(DB_PATH);
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 

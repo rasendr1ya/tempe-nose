@@ -12,10 +12,10 @@ Software Web Dashboard & Database lokal untuk Final Project IoT **Rancang Bangun
 7. **Ekspor CSV Mentah & CSV Rekap Sesi**: Siap untuk Progres 1 maupun Presentasi Akhir Minggu 16.
 
 ## Cara Menjalankan Dashboard
-Tidak perlu `npm install` (menggunakan Node.js v24 bawaan + SQLite native):
+Tidak perlu `npm install` (menggunakan Node.js >=22.5.0 dengan `node:sqlite` bawaan):
 
 ```powershell
-cd D:\ITS\KULIAH\IoT\tempe-nose
+cd dashboard
 npm start
 ```
 
