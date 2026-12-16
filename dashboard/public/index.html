@@ -4,15 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#060a0c">
   <title>E-Nose Tempe · Dashboard</title>
-  <link rel="stylesheet" href="/styles.css?v=8">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css?v=12">
 </head>
 <body>
+<div class="app">
   <header class="topbar">
     <div class="topbar-inner">
       <div class="brand">
         <span class="brand-dot" aria-hidden="true"></span>
-        <span class="brand-name">E-Nose Tempe</span>
+        <div class="brand-text">
+          <span class="brand-name">E-Nose Tempe</span>
+          <span class="brand-sub">Monitoring Fermentasi</span>
+        </div>
         <span id="device-pill" class="status-badge offline" title="Status koneksi ESP32-C3">
           <span class="dot" aria-hidden="true"></span>
           <span id="device-pill-text">Offline</span>
@@ -28,7 +36,15 @@
       <div class="topbar-actions">
         <a href="/api/export/csv" class="btn btn-primary btn-sm" id="btn-quick-csv">Unduh CSV</a>
         <button type="button" id="btn-open-setup" class="btn btn-ghost btn-sm" title="Info koneksi ESP32 &amp; PCB">ESP32</button>
-        <button type="button" id="btn-theme-toggle" class="btn btn-icon" aria-label="Ganti tema" title="Ganti tema terang/gelap">◐</button>
+        <button type="button" id="btn-theme-toggle" class="btn btn-icon" aria-label="Ganti tema" title="Ganti tema terang/gelap">
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.2"/>
+            <path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>
+          </svg>
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M20.5 14.6A8.5 8.5 0 1 1 9.4 3.5a6.8 6.8 0 0 0 11.1 11.1Z"/>
+          </svg>
+        </button>
       </div>
     </div>
   </header>
@@ -43,8 +59,8 @@
       </div>
       <div class="session-banner-right">
         <span class="timer-readout tabular" id="banner-timer">01:00</span>
-        <button type="button" id="btn-banner-purge" class="btn btn-sm btn-outline">Lanjut Purge</button>
-        <button type="button" id="btn-banner-finish" class="btn btn-sm btn-danger">Selesai</button>
+        <button type="button" id="btn-banner-purge" class="btn btn-outline btn-sm">Lanjut Purge</button>
+        <button type="button" id="btn-banner-finish" class="btn btn-danger btn-sm">Selesai</button>
       </div>
     </div>
   </section>
@@ -52,64 +68,76 @@
   <main class="container">
     <!-- ==================== TAB 1: MONITOR ==================== -->
     <section id="tab-monitor" class="tab-panel active">
-      <!-- Prominent Live Fermentation Phase Card -->
-      <section id="phase-status-card" class="phase-card idle" aria-live="polite">
-        <div class="phase-card-left">
-          <span class="phase-eyebrow">Status Fase Fermentasi Saat Ini</span>
-          <div class="phase-heading-row">
-            <span class="phase-dot" aria-hidden="true"></span>
-            <strong id="phase-status-name" class="phase-title">Belum Diatur</strong>
+      <div class="monitor-hero-grid">
+        <!-- Hero: Live Fermentation Phase Card -->
+        <section id="phase-status-card" class="phase-card idle" aria-live="polite">
+          <div class="phase-main">
+            <div class="phase-top">
+              <span class="eyebrow">Status Fase Fermentasi</span>
+              <span id="phase-status-meta" class="pill-soft">Rule-based</span>
+            </div>
+            <div class="phase-heading-row">
+              <span class="phase-dot" aria-hidden="true"></span>
+              <strong id="phase-status-name" class="phase-title">Belum Diatur</strong>
+            </div>
+            <p id="phase-status-reason" class="phase-reason">Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.</p>
           </div>
-          <p id="phase-status-reason" class="muted">Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.</p>
-        </div>
-        <div class="phase-card-right">
-          <button type="button" id="btn-open-rules" class="btn btn-outline btn-sm">Atur Batas Fase</button>
-        </div>
-      </section>
 
-      <!-- Compact Summary & Quick Controls Strip -->
-      <div class="status-strip">
-        <div class="strip-metric">
-          <span class="strip-label">Data Tersimpan</span>
-          <div class="strip-val-row">
-            <strong id="kpi-total-readings" class="tabular">0</strong>
-            <span class="muted">/ 200</span>
+          <div class="phase-foot">
+            <ol id="phase-stepper" class="phase-stepper" aria-label="Tahapan fermentasi tempe">
+              <li class="phase-step" data-step="early">
+                <span class="step-copy">
+                  <strong>Fase Awal</strong>
+                  <small>0–24 jam · inokulasi</small>
+                </span>
+              </li>
+              <li class="phase-step" data-step="active">
+                <span class="step-copy">
+                  <strong>Fase Aktif</strong>
+                  <small>36–48 jam · matang optimal</small>
+                </span>
+              </li>
+              <li class="phase-step" data-step="overripe">
+                <span class="step-copy">
+                  <strong>Lewat Matang</strong>
+                  <small>&gt;50 jam · pembusukan</small>
+                </span>
+              </li>
+            </ol>
+
+            <div class="phase-actions">
+              <button type="button" id="btn-open-rules" class="btn btn-ghost btn-sm">Atur Batas Fase</button>
+              <button type="button" id="btn-demo-toggle" class="btn btn-ghost btn-sm demo-toggle">Gunakan Data Simulasi</button>
+            </div>
           </div>
-          <div class="mini-progress" aria-hidden="true">
-            <div id="kpi-progress-bar" class="mini-progress-fill" style="width:0%"></div>
+        </section>
+
+        <!-- Radar: Sidik Jari Aroma -->
+        <section class="card radar-card" aria-labelledby="radar-chart-heading">
+          <div class="card-head">
+            <div>
+              <h2 id="radar-chart-heading" class="card-title">Sidik Jari Aroma</h2>
+              <p class="card-sub">Profil sensor gas aktif · tegangan (V)</p>
+            </div>
           </div>
-        </div>
-
-        <div class="strip-divider" aria-hidden="true"></div>
-
-        <div class="strip-metric">
-          <span class="strip-label">Pembaruan Terakhir</span>
-          <span id="kpi-last-update" class="strip-sub tabular">Menunggu ESP32...</span>
-        </div>
-
-        <div class="strip-actions">
-          <button type="button" id="btn-calibrate" class="btn btn-outline btn-sm" title="Setel nilai saat ini sebagai udara bersih (0 ΔV)">
-            Kalibrasi Baseline
-          </button>
-          <button type="button" id="btn-relay-toggle" class="btn btn-outline btn-sm" title="Kontrol Kipas Purge (GPIO10)">
-            <span class="relay-dot" aria-hidden="true"></span>
-            <span id="relay-btn-label">Kipas: OFF</span>
-          </button>
-          <button type="button" id="btn-open-add-sensor" class="btn btn-outline btn-sm">
-            + Sensor
-          </button>
-        </div>
+          <div class="card-body radar-body">
+            <div id="radar-legend" class="chart-legend radar-legend"></div>
+            <div class="canvas-wrap radar-canvas-wrap">
+              <canvas id="radar-chart" aria-label="Radar chart profil aroma sensor gas"></canvas>
+            </div>
+          </div>
+        </section>
       </div>
 
-      <!-- Realtime Sensor Cards -->
+      <!-- Realtime Sensor Tiles -->
       <div id="sensor-cards-grid" class="sensor-grid" aria-label="Nilai sensor realtime"></div>
 
-      <!-- Main Realtime Chart -->
-      <section class="card" aria-labelledby="main-chart-heading">
+      <!-- Full-width Realtime Chart -->
+      <section class="card chart-card" aria-labelledby="main-chart-heading">
         <div class="card-head">
           <div>
             <h1 id="main-chart-heading" class="card-title">Grafik Sensor Realtime</h1>
-            <p class="muted">Data langsung dari database SQLite</p>
+            <p class="card-sub">Aliran data langsung dari ESP32-C3</p>
           </div>
           <div class="chart-controls">
             <select id="chart-metric" class="select-clean" aria-label="Metrik grafik">
@@ -134,23 +162,85 @@
           </div>
         </div>
 
-        <div id="chart-legend" class="chart-legend"></div>
+        <div class="card-body chart-body">
+          <div id="chart-legend" class="chart-legend"></div>
+          <div class="canvas-wrap main-canvas-wrap">
+            <canvas id="main-line-chart" aria-label="Grafik garis respons sensor gas"></canvas>
+            <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
+          </div>
+        </div>
+      </section>
 
-        <div class="canvas-wrap main-canvas-wrap">
-          <canvas id="main-line-chart" aria-label="Grafik garis respons sensor gas"></canvas>
-          <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
+      <!-- Quiet Metadata & Quick Controls Strip -->
+      <section class="meta-strip" aria-label="Ringkasan data dan kontrol cepat">
+        <div class="meta-item">
+          <span class="meta-label">Data Tersimpan</span>
+          <div class="meta-val-row">
+            <strong id="kpi-total-readings" class="tabular">0</strong>
+            <span class="muted">/ 200</span>
+          </div>
+          <div class="mini-progress meta-progress" aria-hidden="true">
+            <div id="kpi-progress-bar" class="mini-progress-fill" style="width:0%"></div>
+          </div>
+        </div>
+
+        <div class="meta-item">
+          <span class="meta-label">Pembaruan Terakhir</span>
+          <span id="kpi-last-update" class="tabular">Menunggu ESP32...</span>
+        </div>
+
+        <div class="meta-actions">
+          <button type="button" id="btn-calibrate" class="btn btn-ghost btn-sm" title="Setel nilai saat ini sebagai udara bersih (0 ΔV)">
+            Kalibrasi Baseline
+          </button>
+          <button type="button" id="btn-relay-toggle" class="btn btn-ghost btn-sm" title="Kontrol Kipas Purge (GPIO10)">
+            <span class="relay-dot" aria-hidden="true"></span>
+            <span id="relay-btn-label">Kipas: OFF</span>
+          </button>
+          <button type="button" id="btn-open-add-sensor" class="btn btn-ghost btn-sm">+ Sensor</button>
         </div>
       </section>
     </section>
 
-    <!-- ==================== TAB 2: REKAM 60s / 60s ==================== -->
+    <!-- ==================== TAB 2: REKAM 60s ==================== -->
     <section id="tab-acquisition" class="tab-panel">
-      <div class="two-col-grid">
-        <section class="card" aria-labelledby="acq-form-heading">
-          <h1 id="acq-form-heading" class="card-title">Mulai Sesi Pengambilan Data</h1>
-          <p class="muted">SOP Brief: minimal 60 detik sampling + 60 detik purge kipas, minimal 5 pengulangan per kondisi.</p>
+      <div class="acq-grid">
+        <section id="acq-cycle" class="cycle-card idle" aria-live="polite">
+          <div class="cycle-top">
+            <span class="eyebrow">Siklus Aktif</span>
+            <span id="acq-cycle-status" class="pill-soft">Belum ada sesi aktif</span>
+          </div>
+          <div id="acq-timer-big" class="cycle-timer tabular">00:00</div>
+          <ol class="cycle-steps">
+            <li id="cycle-step-sample" class="cycle-step">
+              <div class="cycle-step-head">
+                <span>Tahap 1 · Sampling</span>
+                <span id="cycle-sample-pct" class="tabular">0%</span>
+              </div>
+              <div class="cycle-bar"><div id="cycle-sample-fill" class="cycle-fill sampling"></div></div>
+              <span id="cycle-sample-note" class="cycle-step-note">Sampling 60 dtk</span>
+            </li>
+            <li id="cycle-step-purge" class="cycle-step">
+              <div class="cycle-step-head">
+                <span>Tahap 2 · Purge Kipas</span>
+                <span id="cycle-purge-pct" class="tabular">0%</span>
+              </div>
+              <div class="cycle-bar"><div id="cycle-purge-fill" class="cycle-fill purge"></div></div>
+              <span id="cycle-purge-note" class="cycle-step-note">Purge 60 dtk</span>
+            </li>
+          </ol>
+          <p class="cycle-hint muted">Mulai sesi dari formulir di samping. Kipas purge menyala otomatis pada tahap 2.</p>
+        </section>
 
-          <form id="session-form" class="form-stack">
+        <section class="card form-card" aria-labelledby="acq-form-heading">
+          <div class="card-head">
+            <div>
+              <h1 id="acq-form-heading" class="card-title">Mulai Sesi Pengambilan Data</h1>
+              <p class="card-sub">60 dtk sampling + 60 dtk purge · min. 5 pengulangan per kondisi</p>
+            </div>
+          </div>
+
+          <form id="session-form" class="form-stack card-body">
             <div class="field">
               <label>Fase Fermentasi</label>
               <div class="chip-row" id="phase-chips">
@@ -199,39 +289,42 @@
               <input id="sess-notes" name="notes" type="text" placeholder="mis. Aroma kedelai segar, suhu ruang 29°C">
             </div>
 
-            <button type="submit" class="btn btn-primary">Mulai Rekam Sesi</button>
+            <button type="submit" class="btn btn-primary btn-block">Mulai Rekam Sesi</button>
           </form>
-        </section>
-
-        <section class="card" aria-labelledby="matrix-heading">
-          <div class="card-head">
-            <div>
-              <h2 id="matrix-heading" class="card-title">Progres Target Final</h2>
-              <p class="muted">Target: ≥200 data &amp; ≥5 pengulangan per kondisi</p>
-            </div>
-            <a href="/api/export/csv" class="btn btn-outline btn-sm">Unduh CSV</a>
-          </div>
-          <div tabindex="0" role="region" aria-labelledby="matrix-heading" class="table-wrapper compact-table">
-            <table>
-              <thead>
-                <tr>
-                  <th>Fase</th>
-                  <th>Kondisi</th>
-                  <th>Trial</th>
-                  <th>Data</th>
-                </tr>
-              </thead>
-              <tbody id="target-matrix-body">
-                <tr><td colspan="4" class="empty-cell">Belum ada sesi.</td></tr>
-              </tbody>
-            </table>
-          </div>
         </section>
       </div>
 
+      <section class="card" aria-labelledby="matrix-heading">
+        <div class="card-head">
+          <div>
+            <h2 id="matrix-heading" class="card-title">Progres Target Final</h2>
+            <p class="card-sub">Target: ≥200 data &amp; ≥5 pengulangan per kondisi</p>
+          </div>
+          <a href="/api/export/csv" class="btn btn-ghost btn-sm">Unduh CSV</a>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="matrix-heading" class="table-wrapper compact-table">
+          <table>
+            <thead>
+              <tr>
+                <th>Fase</th>
+                <th>Kondisi</th>
+                <th>Trial</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody id="target-matrix-body">
+              <tr><td colspan="4" class="empty-cell">Belum ada sesi.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
       <section class="card" aria-labelledby="sessions-list-heading">
         <div class="card-head">
-          <h2 id="sessions-list-heading" class="card-title">Riwayat Sesi</h2>
+          <div>
+            <h2 id="sessions-list-heading" class="card-title">Riwayat Sesi</h2>
+            <p class="card-sub">Klik Grafik untuk membuka sesi di tab Monitor</p>
+          </div>
         </div>
         <div tabindex="0" role="region" aria-labelledby="sessions-list-heading" class="table-wrapper">
           <table id="sessions-table">
@@ -266,47 +359,56 @@
       <section id="subtab-db-view" class="card subtab-panel active" aria-labelledby="db-table-heading">
         <div class="card-head">
           <div>
-            <h1 id="db-table-heading" class="card-title">Database Rekaman (SQLite)</h1>
-            <p id="db-table-meta" class="muted">Memuat data...</p>
+            <h1 id="db-table-heading" class="card-title">Database Rekaman</h1>
+            <p id="db-table-meta" class="card-sub">Memuat data...</p>
           </div>
           <div class="btn-row">
-            <a id="btn-export-filtered" href="/api/export/csv" class="btn btn-primary btn-sm">Unduh CSV</a>
+            <a id="btn-export-filtered" href="/api/export/csv" class="btn btn-primary btn-sm">Unduh CSV (Sesuai Filter)</a>
+          </div>
+        </div>
+
+        <div class="card-body db-body">
+          <div class="filter-bar">
+            <select id="filter-session" class="select-clean" aria-label="Filter sesi">
+              <option value="">Semua Sesi</option>
+            </select>
+            <select id="filter-stage" class="select-clean" aria-label="Filter tahap">
+              <option value="">Semua Tahap</option>
+              <option value="sampling">sampling</option>
+              <option value="purge">purge</option>
+              <option value="monitoring">monitoring</option>
+            </select>
+            <select id="filter-limit" class="select-clean" aria-label="Jumlah baris">
+              <option value="25">25 baris</option>
+              <option value="50" selected>50 baris</option>
+              <option value="100">100 baris</option>
+            </select>
+            <button type="button" id="btn-db-reload" class="btn btn-ghost btn-sm filter-reload">Segarkan</button>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="db-table-heading" class="table-wrapper">
+            <table id="readings-table">
+              <thead id="readings-thead"></thead>
+              <tbody id="readings-tbody">
+                <tr><td class="empty-cell">Memuat...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="pagination-bar">
+            <span id="pagination-info" class="muted tabular">0 data</span>
+            <div class="btn-row">
+              <button type="button" id="btn-prev-page" class="btn btn-outline btn-sm" disabled>Sebelumnya</button>
+              <button type="button" id="btn-next-page" class="btn btn-outline btn-sm" disabled>Berikutnya</button>
+            </div>
+          </div>
+
+          <div class="danger-zone">
+            <div class="danger-zone-copy">
+              <strong>Zona berbahaya</strong>
+              <span class="muted">Hapus permanen seluruh data monitoring &amp; sesi dari SQLite. Pengaturan sensor tetap aman.</span>
+            </div>
             <button type="button" id="btn-clear-db" class="btn btn-danger btn-sm">Bersihkan Database</button>
-          </div>
-        </div>
-
-        <div class="filter-bar">
-          <select id="filter-session" class="select-clean" aria-label="Filter sesi">
-            <option value="">Semua Sesi</option>
-          </select>
-          <select id="filter-stage" class="select-clean" aria-label="Filter tahap">
-            <option value="">Semua Tahap</option>
-            <option value="sampling">sampling</option>
-            <option value="purge">purge</option>
-            <option value="monitoring">monitoring</option>
-          </select>
-          <select id="filter-limit" class="select-clean" aria-label="Jumlah baris">
-            <option value="25">25 baris</option>
-            <option value="50" selected>50 baris</option>
-            <option value="100">100 baris</option>
-          </select>
-          <button type="button" id="btn-db-reload" class="btn btn-ghost btn-sm">Segarkan</button>
-        </div>
-
-        <div tabindex="0" role="region" aria-labelledby="db-table-heading" class="table-wrapper">
-          <table id="readings-table">
-            <thead id="readings-thead"></thead>
-            <tbody id="readings-tbody">
-              <tr><td class="empty-cell">Memuat...</td></tr>
-            </tbody>
-          </table>
-        </div>
-
-        <div class="pagination-bar">
-          <span id="pagination-info" class="muted tabular">0 data</span>
-          <div class="btn-row">
-            <button type="button" id="btn-prev-page" class="btn btn-outline btn-sm" disabled>Sebelumnya</button>
-            <button type="button" id="btn-next-page" class="btn btn-outline btn-sm" disabled>Berikutnya</button>
           </div>
         </div>
       </section>
@@ -316,7 +418,7 @@
         <div class="card-head">
           <div>
             <h1 id="sensor-mgr-heading" class="card-title">Daftar Sensor</h1>
-            <p class="muted">4 sensor MQ wajib selalu aktif. Aktifkan slot PCB cadangan atau tambahkan sensor baru kapan saja.</p>
+            <p class="card-sub">4 sensor MQ wajib selalu aktif. Aktifkan slot PCB cadangan atau tambahkan sensor baru.</p>
           </div>
           <button type="button" id="btn-add-sensor-tab" class="btn btn-primary btn-sm">+ Tambah Sensor Baru</button>
         </div>
@@ -325,16 +427,17 @@
       </section>
     </section>
   </main>
+</div>
 
   <!-- ==================== MODAL: ATUR AMBANG BATAS FASE (RULE-BASED) ==================== -->
   <dialog id="rules-dialog" class="dialog-wide" aria-labelledby="rules-dialog-title" closedby="any">
     <h1 id="rules-dialog-title" class="dialog-title">Atur Ambang Batas Fase Fermentasi</h1>
-    <p class="muted">Klasifikasi memakai metode <strong>Rule-Based / Thresholding</strong>. Setelah Anda selesai merekam data 3 fase (Awal, Aktif, Lewat Matang), klik tombol hitung otomatis di bawah atau masukkan angkanya manual dari CSV rekap.</p>
+    <p class="muted">Klasifikasi <strong>Rule-Based / Thresholding</strong>. Setelah data 3 fase (Awal, Aktif, Lewat Matang) terkumpul, hitung otomatis dari dataset atau isi angkanya manual.</p>
 
     <div class="rules-auto-box">
       <div>
-        <strong>Hitung Otomatis dari Dataset Anda</strong>
-        <p class="muted">Mengambil titik tengah rata-rata dari sesi <em>Fase Awal</em>, <em>Fase Aktif</em>, dan <em>Fase Lewat Matang</em> di SQLite.</p>
+        <strong>Hitung Otomatis dari Dataset</strong>
+        <p class="muted">Titik tengah rata-rata sesi Fase Awal, Fase Aktif, dan Lewat Matang di SQLite.</p>
       </div>
       <button type="button" id="btn-auto-rules" class="btn btn-primary btn-sm">Hitung Otomatis</button>
     </div>
@@ -387,7 +490,7 @@
       </div>
 
       <div class="dialog-actions">
-        <button type="button" id="rf-cancel" class="btn btn-outline">Tutup</button>
+        <button type="button" id="rf-cancel" class="btn btn-ghost">Tutup</button>
         <button type="submit" class="btn btn-primary">Simpan Aturan</button>
       </div>
     </form>
@@ -460,7 +563,7 @@
       </div>
 
       <div class="dialog-actions">
-        <button type="button" id="sf-cancel" class="btn btn-outline">Batal</button>
+        <button type="button" id="sf-cancel" class="btn btn-ghost">Batal</button>
         <button type="submit" class="btn btn-primary">Simpan</button>
       </div>
     </form>
@@ -469,7 +572,7 @@
   <!-- ==================== MODAL: KONEKSI ESP32 & PCB ==================== -->
   <dialog id="setup-dialog" class="dialog-wide" aria-labelledby="setup-dialog-title" closedby="any">
     <h1 id="setup-dialog-title" class="dialog-title">Koneksi ESP32-C3 &amp; Mapping PCB</h1>
-    <p class="muted">Pastikan laptop dan ESP32-C3 berada pada Wi-Fi/hotspot yang sama, lalu gunakan URL di bawah pada <code>DASHBOARD_URL</code>:</p>
+    <p class="muted">Pastikan laptop dan ESP32-C3 berada pada Wi-Fi/hotspot yang sama, lalu gunakan URL ini pada <code>DASHBOARD_URL</code>:</p>
 
     <div id="lan-urls-list" class="url-list"></div>
 
@@ -485,7 +588,7 @@
     </div>
 
     <div class="dialog-actions">
-      <a href="/api/firmware/ino" class="btn btn-outline btn-sm">Unduh enose_esp32c3.ino</a>
+      <a href="/api/firmware/ino" class="btn btn-ghost btn-sm">Unduh enose_esp32c3.ino</a>
       <button type="button" id="setup-close" class="btn btn-primary btn-sm" autofocus>Tutup</button>
     </div>
   </dialog>
@@ -495,14 +598,14 @@
     <h1 id="confirm-dialog-title" class="dialog-title">Konfirmasi</h1>
     <p id="confirm-dialog-message" class="muted"></p>
     <form method="dialog" class="dialog-actions">
-      <button value="cancel" class="btn btn-outline" autofocus>Batal</button>
+      <button value="cancel" class="btn btn-ghost" autofocus>Batal</button>
       <button value="confirm" class="btn btn-danger">Hapus</button>
     </form>
   </dialog>
 
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
-  <script src="/charts.js?v=8"></script>
-  <script src="/app.js?v=8"></script>
+  <script src="/charts.js?v=12"></script>
+  <script src="/app.js?v=12"></script>
 </body>
 </html>

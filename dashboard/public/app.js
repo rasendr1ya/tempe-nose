@@ -14,10 +14,14 @@
     dbPageLimit: 50,
     dbFilterSession: '',
     dbFilterStage: '',
-    dbTotalFiltered: 0
+    dbTotalFiltered: 0,
+    demoMode: false,
+    demoRows: [],
+    liveSession: null
   };
 
   let lineChart = null;
+  let radarChart = null;
   let eventSource = null;
 
   const $ = (sel) => document.querySelector(sel);
@@ -50,6 +54,405 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function sensorColor(color) {
+    return window.ENoseCharts?.adaptColor ? window.ENoseCharts.adaptColor(color) : color;
+  }
+
+  // ==================== CUSTOM SELECT (styled glass dropdown) ====================
+  const customSelectBoxes = [];
+  let openSelectBox = null;
+
+  function enhanceCustomSelects() {
+    $$('select').forEach((select, index) => {
+      if (select.dataset.enhanced === '1') return;
+      select.dataset.enhanced = '1';
+
+      const compact = select.classList.contains('select-clean');
+      const box = document.createElement('div');
+      box.className = `select-box ${compact ? 'compact' : 'block'}`;
+      select.parentNode.insertBefore(box, select);
+      box.appendChild(select);
+
+      select.classList.add('select-native');
+      select.tabIndex = -1;
+      select.setAttribute('aria-hidden', 'true');
+
+      const trigger = document.createElement('button');
+      trigger.type = 'button';
+      trigger.className = 'select-trigger';
+      if (select.id) trigger.id = `${select.id}-trigger`;
+      trigger.setAttribute('role', 'combobox');
+      trigger.setAttribute('aria-haspopup', 'listbox');
+      trigger.setAttribute('aria-expanded', 'false');
+      const menuId = `${select.id || 'select-' + index}-menu`;
+      trigger.setAttribute('aria-controls', menuId);
+      trigger.innerHTML = `
+        <span class="select-value"></span>
+        <svg class="select-arrow" viewBox="0 0 12 8" width="10" height="7" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.5 1.75 6 6.25l4.5-4.5"/></svg>
+      `;
+      box.appendChild(trigger);
+
+      if (select.id) {
+        const label = document.querySelector(`label[for="${CSS.escape(select.id)}"]`);
+        if (label) label.htmlFor = trigger.id;
+      }
+
+      const menu = document.createElement('div');
+      menu.className = 'select-menu';
+      menu.id = menuId;
+      menu.setAttribute('role', 'listbox');
+      document.body.appendChild(menu);
+
+      const valueEl = trigger.querySelector('.select-value');
+      const measureCtx = compact ? document.createElement('canvas').getContext('2d') : null;
+      let optionEls = [];
+      let activeIndex = -1;
+
+      function updateWidth() {
+        if (!compact || !measureCtx) return;
+        const cs = getComputedStyle(trigger);
+        measureCtx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+        let maxText = 0;
+        for (const opt of select.options) {
+          maxText = Math.max(maxText, measureCtx.measureText(opt.textContent || '').width);
+        }
+        const chromeWidth = 11 + 9 + 6 + 10 + 2;
+        box.style.minWidth = `${Math.min(240, Math.ceil(maxText + chromeWidth))}px`;
+      }
+
+      function setActive(idx, scroll = true) {
+        if (!optionEls.length) return;
+        activeIndex = Math.max(0, Math.min(optionEls.length - 1, idx));
+        optionEls.forEach((el, k) => el.classList.toggle('active', k === activeIndex));
+        const activeEl = optionEls[activeIndex];
+        if (!activeEl) return;
+        trigger.setAttribute('aria-activedescendant', activeEl.id);
+        if (scroll) {
+          const top = activeEl.offsetTop;
+          const bottom = top + activeEl.offsetHeight;
+          if (top < menu.scrollTop) menu.scrollTop = Math.max(0, top - 6);
+          else if (bottom > menu.scrollTop + menu.clientHeight) menu.scrollTop = bottom - menu.clientHeight + 6;
+        }
+      }
+
+      function moveActive(delta) {
+        const n = optionEls.length;
+        if (!n) return;
+        let i = activeIndex < 0 ? (delta > 0 ? -1 : 0) : activeIndex;
+        for (let step = 0; step < n; step++) {
+          i = (i + delta + n) % n;
+          if (!optionEls[i].disabled) break;
+        }
+        setActive(i);
+      }
+
+      function sync() {
+        const opt = select.options[select.selectedIndex];
+        valueEl.textContent = opt ? opt.textContent : '';
+        trigger.title = opt ? opt.textContent.trim() : '';
+        const isHidden = select.hidden || select.classList.contains('hidden');
+        box.classList.toggle('hidden', isHidden);
+        trigger.disabled = select.disabled;
+        box.classList.toggle('disabled', select.disabled);
+        updateWidth();
+        menu.setAttribute('aria-label', select.getAttribute('aria-label') || valueEl.textContent || 'Pilihan');
+        optionEls.forEach((el, i) => {
+          el.setAttribute('aria-selected', i === select.selectedIndex ? 'true' : 'false');
+        });
+        if (optionEls[activeIndex]) trigger.setAttribute('aria-activedescendant', optionEls[activeIndex].id);
+        else trigger.removeAttribute('aria-activedescendant');
+      }
+
+      function buildOptions() {
+        menu.innerHTML = '';
+        optionEls = [];
+        Array.from(select.options).forEach((opt, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'select-option';
+          btn.id = `${menuId}-opt-${i}`;
+          btn.setAttribute('role', 'option');
+          btn.tabIndex = -1;
+          btn.dataset.value = opt.value;
+          btn.disabled = Boolean(opt.disabled);
+          btn.title = opt.textContent;
+
+          const label = document.createElement('span');
+          label.className = 'option-label';
+          label.textContent = opt.textContent;
+
+          const check = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+          check.setAttribute('class', 'option-check');
+          check.setAttribute('viewBox', '0 0 24 24');
+          check.setAttribute('width', '14');
+          check.setAttribute('height', '14');
+          check.setAttribute('fill', 'none');
+          check.setAttribute('stroke', 'currentColor');
+          check.setAttribute('stroke-width', '2.4');
+          check.setAttribute('stroke-linecap', 'round');
+          check.setAttribute('stroke-linejoin', 'round');
+          check.setAttribute('aria-hidden', 'true');
+          const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          path.setAttribute('d', 'M5 12.5l4.2 4.2L19 6.8');
+          check.appendChild(path);
+
+          btn.append(label, check);
+          btn.addEventListener('mouseenter', () => setActive(i));
+          btn.addEventListener('click', () => commit(i));
+          menu.appendChild(btn);
+          optionEls.push(btn);
+        });
+        sync();
+      }
+
+      function positionMenu() {
+        const margin = 8;
+        const gap = 6;
+        const r = trigger.getBoundingClientRect();
+        menu.style.minWidth = `${Math.round(r.width)}px`;
+        menu.style.maxHeight = '';
+        const mw = menu.offsetWidth;
+        const naturalH = menu.offsetHeight;
+        const spaceBelow = window.innerHeight - r.bottom - gap - margin;
+        const spaceAbove = r.top - gap - margin;
+        const up = naturalH > spaceBelow && spaceAbove > spaceBelow;
+        const maxH = Math.max(120, Math.floor(up ? spaceAbove : spaceBelow));
+        menu.style.maxHeight = `${Math.min(naturalH, maxH)}px`;
+        const mh = Math.min(naturalH, maxH);
+
+        let left = r.left;
+        if (left + mw > window.innerWidth - margin) left = Math.max(margin, r.right - mw);
+        let top = up ? r.top - gap - mh : r.bottom + gap;
+        top = Math.max(margin, Math.min(top, window.innerHeight - mh - margin));
+
+        menu.classList.toggle('place-up', up);
+        menu.style.left = `${Math.round(left)}px`;
+        menu.style.top = `${Math.round(top)}px`;
+      }
+
+      function openMenu() {
+        if (select.disabled || openSelectBox === api) return;
+        if (openSelectBox) openSelectBox.close();
+        const dlg = select.closest('dialog');
+        const host = dlg || document.body;
+        if (menu.parentElement !== host) host.appendChild(menu);
+        buildOptions();
+        setActive(Math.max(0, select.selectedIndex), false);
+        menu.classList.add('open');
+        box.classList.add('open');
+        trigger.setAttribute('aria-expanded', 'true');
+        positionMenu();
+        openSelectBox = api;
+      }
+
+      function closeMenu() {
+        menu.classList.remove('open', 'place-up');
+        box.classList.remove('open');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.removeAttribute('aria-activedescendant');
+        if (openSelectBox === api) openSelectBox = null;
+      }
+
+      function commit(idx) {
+        const opt = optionEls[idx];
+        if (!opt || opt.disabled) return;
+        const changed = select.value !== opt.dataset.value;
+        select.value = opt.dataset.value;
+        sync();
+        closeMenu();
+        trigger.focus();
+        if (changed) {
+          select.dispatchEvent(new Event('input', { bubbles: true }));
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      }
+
+      trigger.addEventListener('click', () => {
+        if (box.classList.contains('open')) closeMenu();
+        else openMenu();
+      });
+
+      trigger.addEventListener('keydown', (e) => {
+        const isOpen = box.classList.contains('open');
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (!isOpen) openMenu(); else moveActive(1);
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!isOpen) openMenu(); else moveActive(-1);
+        } else if (e.key === 'Home' && isOpen) {
+          e.preventDefault();
+          setActive(0);
+        } else if (e.key === 'End' && isOpen) {
+          e.preventDefault();
+          setActive(optionEls.length - 1);
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (!isOpen) openMenu(); else commit(activeIndex);
+        } else if (e.key === 'Escape' && isOpen) {
+          e.preventDefault();
+          e.stopPropagation();
+          closeMenu();
+        } else if (e.key === 'Tab' && isOpen) {
+          closeMenu();
+        } else if (!isOpen && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          const ch = e.key.toLowerCase();
+          const idx = Array.from(select.options).findIndex((o) => !o.disabled && o.textContent.trim().toLowerCase().startsWith(ch));
+          if (idx >= 0) {
+            e.preventDefault();
+            openMenu();
+            setActive(idx);
+          }
+        }
+      });
+
+      const observer = new MutationObserver(() => {
+        if (box.classList.contains('open')) {
+          buildOptions();
+          setActive(Math.max(0, select.selectedIndex), false);
+          positionMenu();
+        } else {
+          sync();
+        }
+      });
+      observer.observe(select, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+        attributes: true,
+        attributeFilter: ['disabled', 'class', 'hidden']
+      });
+
+      // Mirror programmatic .value / .selectedIndex changes into the trigger label
+      for (const prop of ['value', 'selectedIndex']) {
+        const desc = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, prop);
+        if (!desc || !desc.get || !desc.set) continue;
+        Object.defineProperty(select, prop, {
+          configurable: true,
+          get() { return desc.get.call(this); },
+          set(v) { desc.set.call(this, v); sync(); }
+        });
+      }
+
+      const api = { select, box, trigger, menu, sync, updateWidth, close: closeMenu, open: openMenu };
+      select._customSelect = api;
+      customSelectBoxes.push(api);
+      sync();
+    });
+
+    window.ENoseSelects = {
+      syncAll: () => customSelectBoxes.forEach((b) => b.sync())
+    };
+
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => customSelectBoxes.forEach((b) => b.sync()));
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      if (!openSelectBox) return;
+      if (openSelectBox.box.contains(e.target) || openSelectBox.menu.contains(e.target)) return;
+      openSelectBox.close();
+    }, true);
+
+    document.addEventListener('scroll', (e) => {
+      if (!openSelectBox) return;
+      if (e.target instanceof Node && openSelectBox.menu.contains(e.target)) return;
+      openSelectBox.close();
+    }, true);
+
+    window.addEventListener('resize', () => openSelectBox?.close());
+    for (const dlg of $$('dialog')) dlg.addEventListener('close', () => openSelectBox?.close());
+  }
+
+  // ==================== DEMO MODE (FRONTEND-ONLY, NEVER SAVED TO DB) ====================
+  const DEMO_SPEC = {
+    mq3: { base: 1.05, amp: 0.3, freq: 0.052, phase: 0 },
+    mq2: { base: 0.95, amp: 0.24, freq: 0.046, phase: 1.2 },
+    mq135: { base: 1.25, amp: 0.16, freq: 0.038, phase: 2.4 },
+    mq137: { base: 0.35, amp: 0.1, freq: 0.031, phase: 3.1 }
+  };
+
+  const DEMO_CLASSIFICATION = {
+    phase: 'Fase Aktif',
+    level: 'active',
+    reason: 'Simulasi — ΔV MQ-3 & MQ-2 meningkat, MQ-135 stabil. Data ini hanya tampilan dan tidak disimpan ke SQLite.'
+  };
+
+  function buildDemoRows() {
+    const sensors = state.sensors.filter((s) => s.is_active === 1);
+    const now = new Date();
+    const rows = [];
+    const total = 120;
+    for (let i = 0; i < total; i++) {
+      const t = i;
+      const ts = new Date(now.getTime() - (total - 1 - i) * 1000);
+      const hh = String(ts.getHours()).padStart(2, '0');
+      const mm = String(ts.getMinutes()).padStart(2, '0');
+      const ss = String(ts.getSeconds()).padStart(2, '0');
+      const values = {};
+      sensors.forEach((s, idx) => {
+        const spec = DEMO_SPEC[s.sensor_key] || { base: 1.0, amp: 0.12, freq: 0.04, phase: idx * 1.1 };
+        const wave = Math.sin(t * spec.freq + spec.phase) * spec.amp;
+        const ripple = Math.sin(t * 0.17 + spec.phase * 2) * 0.025;
+        const drift = s.sensor_key === 'mq3' || s.sensor_key === 'mq2' ? (t / total) * 0.12 : 0;
+        const value = Math.max(0.05, Math.min(4.5, spec.base + wave + ripple + drift));
+        const delta = value - spec.base;
+        const rl = Number(s.rl_kohm) || 10;
+        const rs = value > 0.005 && value < 4.995 ? Number((((5 - value) / value) * rl).toFixed(3)) : null;
+        values[s.sensor_key] = {
+          value: Number(value.toFixed(4)),
+          delta_v: Number(delta.toFixed(4)),
+          rs_kohm: rs,
+          raw_adc: Math.round((value / 5) * 32767)
+        };
+      });
+      rows.push({
+        id: `SIM-${i + 1}`,
+        timestamp_wib: `SIM ${hh}:${mm}:${ss}`,
+        stage: 'sampling',
+        session_title: 'Mode Simulasi',
+        values
+      });
+    }
+    return rows;
+  }
+
+  function viewSummary() {
+    if (!state.demoMode || !state.summary) return state.summary;
+    const last = state.demoRows[state.demoRows.length - 1] || null;
+    return {
+      ...state.summary,
+      device: { ...(state.summary.device || {}), is_online: true, relay_desired: 0 },
+      latest_reading: last,
+      classification: DEMO_CLASSIFICATION
+    };
+  }
+
+  function viewRows() {
+    return state.demoMode ? state.demoRows : state.chartRows;
+  }
+
+  function toggleDemoMode() {
+    if (!state.demoMode) {
+      if (state.summary?.device?.is_online) {
+        toast('ESP32 sedang online — mode simulasi hanya untuk kondisi offline.', true);
+        return;
+      }
+      state.demoRows = buildDemoRows();
+      state.demoMode = true;
+      toast('Mode simulasi aktif — data tampilan saja, tidak disimpan ke database.');
+    } else {
+      state.demoMode = false;
+      state.demoRows = [];
+      toast('Mode simulasi dimatikan. Memuat ulang data nyata...');
+      refreshAll().catch((err) => toast(err.message, true));
+      return;
+    }
+    renderSummary();
+    renderChartLegend();
+    updateMainChart();
   }
 
   // ==================== DIALOG LIGHT-DISMISS FALLBACK ====================
@@ -92,16 +495,33 @@
     if (saved === 'light' || saved === 'dark') {
       document.documentElement.dataset.theme = saved;
     }
+    const syncThemeToggle = () => {
+      const isLight = document.documentElement.dataset.theme === 'light';
+      const btn = $('#btn-theme-toggle');
+      const label = isLight ? 'Ganti ke tema gelap' : 'Ganti ke tema terang';
+      btn.setAttribute('aria-label', label);
+      btn.setAttribute('title', label);
+    };
+    syncThemeToggle();
+
+    const rerenderForTheme = () => {
+      if (state.summary) renderSummary();
+      else {
+        lineChart?.render();
+        radarChart?.render();
+      }
+    };
+
     const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    mq.addEventListener('change', () => lineChart?.render());
+    mq.addEventListener('change', rerenderForTheme);
 
     $('#btn-theme-toggle').addEventListener('click', () => {
-      const current = document.documentElement.dataset.theme;
-      const isDarkNow = current === 'dark' || (!current && mq.matches);
+      const isDarkNow = document.documentElement.dataset.theme !== 'light';
       const next = isDarkNow ? 'light' : 'dark';
       document.documentElement.dataset.theme = next;
       localStorage.setItem('enose_theme', next);
-      lineChart?.render();
+      syncThemeToggle();
+      rerenderForTheme();
     });
   }
 
@@ -133,25 +553,57 @@
   }
 
   // ==================== LIVE PHASE STATUS CARD ====================
+  const PHASE_ORDER = { early: 0, active: 1, overripe: 2 };
+
   function renderPhaseStatus() {
-    const isOnline = Boolean(state.summary?.device?.is_online);
+    const realOnline = Boolean(state.summary?.device?.is_online);
     const card = $('#phase-status-card');
+    const demoBtn = $('#btn-demo-toggle');
+    const stepper = $('#phase-stepper');
+    const meta = $('#phase-status-meta');
+
+    demoBtn.classList.toggle('hidden', realOnline && !state.demoMode);
+    demoBtn.classList.toggle('is-demo', state.demoMode);
+    demoBtn.textContent = state.demoMode ? 'Keluar Mode Simulasi' : 'Gunakan Data Simulasi';
+
+    const view = viewSummary();
+    const isOnline = Boolean(view?.device?.is_online);
+    const setStep = (activeIdx) => {
+      for (const li of stepper.querySelectorAll('.phase-step')) {
+        const idx = PHASE_ORDER[li.dataset.step] ?? -1;
+        li.classList.toggle('done', activeIdx >= 0 && idx < activeIdx);
+        li.classList.toggle('current', activeIdx >= 0 && idx === activeIdx);
+      }
+    };
+
     if (!isOnline) {
       card.className = 'phase-card idle';
       $('#phase-status-name').textContent = '—';
-      $('#phase-status-reason').textContent = 'ESP32 offline — hubungkan alat untuk memantau fase fermentasi secara realtime.';
+      $('#phase-status-reason').textContent = 'ESP32 offline — hubungkan alat untuk memantau fase fermentasi secara realtime, atau gunakan data simulasi untuk demo tampilan.';
+      meta.textContent = 'Offline';
+      setStep(-1);
       return;
     }
 
-    const cls = state.summary?.classification || {
+    const cls = view?.classification || {
       phase: 'Belum Diatur',
       level: 'idle',
       reason: 'Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.'
     };
-    card.className = `phase-card ${cls.level || 'idle'}`;
+    const level = cls.level || 'idle';
+    card.className = `phase-card ${level}`;
     $('#phase-status-name').textContent = cls.phase || 'Belum Diatur';
     $('#phase-status-reason').textContent = cls.reason || '';
+    if (state.demoMode) {
+      meta.textContent = 'Simulasi';
+    } else {
+      const metric = state.summary?.phase_rules?.metric === 'value' ? 'V' : 'ΔV';
+      meta.textContent = cls.phase === 'Belum Diatur' ? 'Rule-based · nonaktif' : `Rule-based · ${metric}`;
+    }
+    setStep(LEVEL_TO_STEP[level] ?? -1);
   }
+
+  const LEVEL_TO_STEP = { early: 0, active: 1, overripe: 2 };
 
   function openRulesDialog() {
     const r = state.summary?.phase_rules || {};
@@ -167,7 +619,7 @@
 
   // ==================== RENDER SUMMARY ====================
   function renderSummary() {
-    const s = state.summary;
+    const s = viewSummary();
     if (!s) return;
 
     state.sensors = s.sensors || [];
@@ -178,15 +630,16 @@
     const pill = $('#device-pill');
     pill.classList.toggle('online', Boolean(dev.is_online));
     pill.classList.toggle('offline', !dev.is_online);
-    $('#device-pill-text').textContent = dev.is_online ? 'Online' : 'Offline';
+    pill.classList.toggle('demo', Boolean(state.demoMode));
+    $('#device-pill-text').textContent = state.demoMode ? 'Simulasi' : (dev.is_online ? 'Online' : 'Offline');
 
     // Compact status strip
     $('#kpi-total-readings').textContent = String(s.total_readings);
     const pct = Math.min(100, Math.round((s.total_readings / 200) * 100));
     $('#kpi-progress-bar').style.width = `${pct}%`;
-    $('#kpi-last-update').textContent = (dev.is_online && s.latest_reading)
-      ? `${s.latest_reading.timestamp_wib}`
-      : '—';
+    $('#kpi-last-update').textContent = state.demoMode
+      ? 'Mode simulasi (tidak disimpan)'
+      : ((dev.is_online && s.latest_reading) ? `${s.latest_reading.timestamp_wib}` : '—');
 
     // Relay toggle button
     const relayBtn = $('#btn-relay-toggle');
@@ -208,18 +661,44 @@
     renderActiveSessionBanner();
     renderSensorCards();
     renderChartLegend();
+    renderRadarLegend();
     updateMainChart();
     renderSensorManager();
     renderTargetMatrix();
     renderSetupUrls();
   }
 
-  // ==================== SESSION BANNER ====================
+  // ==================== SESSION BANNER & ACQUISITION CYCLE ====================
+  function bumpTrialAfterComplete(prevSession) {
+    const input = $('#sess-trial');
+    if (!input || !prevSession) return;
+    const completedTrial = Number(prevSession.trial_number) || 1;
+    const current = Number(input.value) || 1;
+    const nextTrial = Math.max(current, completedTrial + 1);
+    if (nextTrial !== current) {
+      input.value = String(nextTrial);
+      toast(`Sesi pengulangan #${completedTrial} selesai — pengulangan berikutnya #${nextTrial}.`);
+    }
+  }
+
   function renderActiveSessionBanner() {
     const sess = state.summary?.active_session;
     const banner = $('#active-session-banner');
-    if (!sess || (sess.status !== 'active' && sess.status !== 'purging')) {
+    const isLive = Boolean(sess && (sess.status === 'active' || sess.status === 'purging'));
+    const prevLive = state.liveSession;
+
+    // Auto-increment "Pengulangan #" saat sesi aktif sebelumnya selesai/berakhir
+    // (baik lewat tombol Selesai maupun transisi otomatis setelah purge).
+    if (prevLive && (!isLive || Number(sess.id) !== Number(prevLive.id))) {
+      bumpTrialAfterComplete(prevLive);
+    }
+    state.liveSession = isLive
+      ? { id: sess.id, trial_number: sess.trial_number }
+      : null;
+
+    if (!isLive) {
       banner.classList.add('hidden');
+      renderAcqCycle();
       return;
     }
 
@@ -239,55 +718,136 @@
 
   function updateBannerCountdown() {
     const sess = state.summary?.active_session;
-    if (!sess || (sess.status !== 'active' && sess.status !== 'purging')) return;
+    if (sess && (sess.status === 'active' || sess.status === 'purging')) {
+      const isPurging = sess.status === 'purging' || sess.stage === 'purge';
+      const targetSec = isPurging ? sess.purge_duration_sec : sess.sample_duration_sec;
+      const elapsed = Math.floor((Date.now() - sess.stage_started_ms) / 1000);
+      const remain = Math.max(0, targetSec - elapsed);
+      const mm = String(Math.floor(remain / 60)).padStart(2, '0');
+      const ss = String(remain % 60).padStart(2, '0');
+      $('#banner-timer').textContent = `${mm}:${ss}`;
+    }
+    renderAcqCycle();
+  }
+
+  function renderAcqCycle() {
+    const card = $('#acq-cycle');
+    if (!card) return;
+    const sess = state.summary?.active_session;
+    const isIdle = !sess || (sess.status !== 'active' && sess.status !== 'purging');
+    const setWidth = (sel, pct) => {
+      const el = $(sel);
+      if (el) el.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+    };
+    const setPctText = (sel, pct) => {
+      const el = $(sel);
+      if (el) el.textContent = `${Math.round(pct)}%`;
+    };
+
+    if (isIdle) {
+      card.className = 'cycle-card idle';
+      $('#acq-cycle-status').textContent = 'Belum ada sesi aktif';
+      $('#acq-timer-big').textContent = '00:00';
+      $('#cycle-step-sample').className = 'cycle-step';
+      $('#cycle-step-purge').className = 'cycle-step';
+      setWidth('#cycle-sample-fill', 0);
+      setWidth('#cycle-purge-fill', 0);
+      setPctText('#cycle-sample-pct', 0);
+      setPctText('#cycle-purge-pct', 0);
+      const sDur = Number($('#sess-sample-sec')?.value) || 60;
+      const pDur = Number($('#sess-purge-sec')?.value) || 60;
+      $('#cycle-sample-note').textContent = `Sampling ${sDur} dtk`;
+      $('#cycle-purge-note').textContent = `Purge ${pDur} dtk`;
+      return;
+    }
+
     const isPurging = sess.status === 'purging' || sess.stage === 'purge';
-    const targetSec = isPurging ? sess.purge_duration_sec : sess.sample_duration_sec;
-    const elapsed = Math.floor((Date.now() - sess.stage_started_ms) / 1000);
-    const remain = Math.max(0, targetSec - elapsed);
+    const elapsed = Math.max(0, Math.floor((Date.now() - sess.stage_started_ms) / 1000));
+    const sampleDur = Math.max(1, Number(sess.sample_duration_sec) || 60);
+    const purgeDur = Math.max(1, Number(sess.purge_duration_sec) || 60);
+    const sampleElapsed = isPurging ? sampleDur : Math.min(sampleDur, elapsed);
+    const purgeElapsed = isPurging ? Math.min(purgeDur, elapsed) : 0;
+    const samplePct = (sampleElapsed / sampleDur) * 100;
+    const purgePct = (purgeElapsed / purgeDur) * 100;
+    const remain = Math.max(0, (isPurging ? purgeDur : sampleDur) - elapsed);
     const mm = String(Math.floor(remain / 60)).padStart(2, '0');
     const ss = String(remain % 60).padStart(2, '0');
-    $('#banner-timer').textContent = `${mm}:${ss}`;
+
+    card.className = `cycle-card ${isPurging ? 'purging' : 'sampling'}`;
+    $('#acq-cycle-status').textContent = `${isPurging ? 'Tahap 2 · Purge' : 'Tahap 1 · Sampling'} · ${sess.fermentation_phase} #${sess.trial_number}`;
+    $('#acq-timer-big').textContent = `${mm}:${ss}`;
+
+    $('#cycle-step-sample').className = `cycle-step ${isPurging ? 'done' : 'current'}`;
+    $('#cycle-step-purge').className = `cycle-step ${isPurging ? 'current' : ''}`;
+    setWidth('#cycle-sample-fill', samplePct);
+    setWidth('#cycle-purge-fill', purgePct);
+    setPctText('#cycle-sample-pct', samplePct);
+    setPctText('#cycle-purge-pct', purgePct);
+    $('#cycle-sample-note').textContent = `${Math.min(sampleElapsed, sampleDur)} / ${sampleDur} dtk`;
+    $('#cycle-purge-note').textContent = `${Math.min(purgeElapsed, purgeDur)} / ${purgeDur} dtk`;
   }
 
   // ==================== MINIMALIST SENSOR CARDS ====================
   function renderSensorCards() {
     const grid = $('#sensor-cards-grid');
     const activeSensors = state.sensors.filter((x) => x.is_active === 1);
-    const isOnline = Boolean(state.summary?.device?.is_online);
-    const latest = isOnline ? state.summary?.latest_reading : null;
+    const view = viewSummary();
+    const isOnline = Boolean(view?.device?.is_online);
+    const latest = isOnline ? view?.latest_reading : null;
 
     grid.innerHTML = activeSensors.map((s) => {
       const rv = latest?.values?.[s.sensor_key];
       const val = rv?.value;
       const delta = rv?.delta_v;
       const hasVal = isOnline && Number.isFinite(val);
-      const isSpike = isOnline && Number.isFinite(delta) && Math.abs(delta) >= (s.alert_delta || 0.12);
+      const alert = Number(s.alert_delta) || 0.12;
+      const isSpike = isOnline && Number.isFinite(delta) && Math.abs(delta) >= alert;
+      const baseline = Number(s.baseline_v);
+
+      let statusLabel = 'Menunggu';
+      let statusCls = 'idle';
+      if (!isOnline) {
+        statusLabel = 'Offline';
+      } else if (Number.isFinite(delta)) {
+        const abs = Math.abs(delta);
+        if (abs >= alert) { statusLabel = 'Tinggi'; statusCls = 'high'; }
+        else if (abs >= alert * 0.45) { statusLabel = 'Meningkat'; statusCls = 'rising'; }
+        else { statusLabel = 'Normal'; statusCls = 'normal'; }
+      }
 
       let deltaHtml = '';
       if (!isOnline) {
         deltaHtml = '<span class="delta-pill tabular">—</span>';
       } else if (Number.isFinite(delta)) {
         const sign = delta >= 0 ? '+' : '';
-        deltaHtml = `<span class="delta-pill ${isSpike ? 'spike' : ''} tabular">${sign}${delta.toFixed(3)} ${escapeHtml(s.unit)}</span>`;
+        let text = `${sign}${delta.toFixed(3)} ${escapeHtml(s.unit)}`;
+        if (Number.isFinite(baseline) && baseline > 0) {
+          const pctDelta = (delta / baseline) * 100;
+          text += ` (${sign}${pctDelta.toFixed(1)}%)`;
+        }
+        deltaHtml = `<span class="delta-pill ${isSpike ? 'high' : ''} tabular">${text}</span>`;
       } else {
         deltaHtml = `<span class="delta-pill">${escapeHtml(s.pcb_slot.split('·')[0].trim())}</span>`;
       }
 
+      const color = sensorColor(s.color);
       return `
-        <article class="sensor-card ${isSpike ? 'responding' : ''}" style="--sensor-color:${escapeHtml(s.color)}" title="${escapeHtml(s.pcb_slot)} · RL ${s.rl_kohm}kΩ">
+        <article class="sensor-card ${isSpike ? 'responding' : ''}" style="--sensor-color:${escapeHtml(color)}" title="${escapeHtml(s.pcb_slot)} · RL ${s.rl_kohm}kΩ">
           <div class="sensor-head">
             <div class="sensor-name">
-              <span class="color-swatch" style="background:${escapeHtml(s.color)}"></span>
+              <span class="color-swatch" style="background:${escapeHtml(color)}"></span>
               ${escapeHtml(s.name)}
             </div>
-            <span class="sensor-target">${escapeHtml(s.gas_target || s.pcb_slot)}</span>
+            <span class="sensor-status ${statusCls}">${statusLabel}</span>
           </div>
+          <span class="sensor-target">${escapeHtml(s.gas_target || s.pcb_slot)}</span>
 
           <div class="sensor-val-row">
-            <div class="tabular">
-              <span class="sensor-big-val">${hasVal ? val.toFixed(3) : '—'}</span>
-              ${hasVal ? `<span class="sensor-unit">${escapeHtml(s.unit)}</span>` : ''}
-            </div>
+            <span class="sensor-big-val tabular">${hasVal ? val.toFixed(3) : '—'}</span>
+            ${hasVal ? `<span class="sensor-unit">${escapeHtml(s.unit)}</span>` : ''}
+          </div>
+
+          <div class="sensor-sub-row">
             ${deltaHtml}
           </div>
 
@@ -296,16 +856,28 @@
       `;
     }).join('');
 
-    const recent = isOnline ? state.chartRows.slice(-40) : [];
+    const recent = isOnline ? viewRows().slice(-40) : [];
     for (const s of activeSensors) {
       const cvs = grid.querySelector(`canvas[data-spark="${CSS.escape(s.sensor_key)}"]`);
       if (!cvs) continue;
       const vals = recent.map((r) => r.values?.[s.sensor_key]?.value).filter(Number.isFinite);
-      window.ENoseCharts.drawSparkline(cvs, vals, s.color);
+      window.ENoseCharts.drawSparkline(cvs, vals, sensorColor(s.color));
     }
   }
 
-  // ==================== CHART ====================
+  // ==================== CHART + RADAR ====================
+  function renderRadarLegend() {
+    const wrap = $('#radar-legend');
+    if (!wrap) return;
+    const activeSensors = state.sensors.filter((x) => x.is_active === 1 && x.unit === 'V');
+    wrap.innerHTML = activeSensors.map((s) => `
+      <span class="radar-legend-item">
+        <span class="color-swatch" style="background:${escapeHtml(sensorColor(s.color))}"></span>
+        ${escapeHtml(s.name)}
+      </span>
+    `).join('');
+  }
+
   function renderChartLegend() {
     const activeSensors = state.sensors.filter((x) => x.is_active === 1);
     const wrap = $('#chart-legend');
@@ -313,7 +885,7 @@
       const off = state.hiddenSeries.has(s.sensor_key);
       return `
         <button type="button" class="legend-chip ${off ? 'off' : ''}" data-key="${escapeHtml(s.sensor_key)}">
-          <span class="color-swatch" style="background:${escapeHtml(s.color)}"></span>
+          <span class="color-swatch" style="background:${escapeHtml(sensorColor(s.color))}"></span>
           ${escapeHtml(s.name)}
         </button>
       `;
@@ -332,17 +904,22 @@
 
   function updateMainChart() {
     if (!lineChart) return;
-    const isOnline = Boolean(state.summary?.device?.is_online);
+    const view = viewSummary();
+    const isOnline = Boolean(view?.device?.is_online);
     const activeSensors = state.sensors
       .filter((x) => x.is_active === 1)
       .map((s) => ({ ...s, visible: !state.hiddenSeries.has(s.sensor_key) }));
 
     // Saat offline di mode live monitoring, kosongkan grafik agar jelas tidak ada data live.
     // Jika user sengaja memilih "Per sesi" untuk melihat riwayat sesi tersimpan, tetap tampilkan.
+    // Mode simulasi mengisi grafik dari baris demo di memori (tidak pernah dikirim ke server).
     const hideBecauseOffline = !isOnline && state.chartWindow !== 'session';
-    const rowsToShow = hideBecauseOffline ? [] : state.chartRows;
-    const msg = hideBecauseOffline ? 'ESP32 Offline — hubungkan alat untuk melihat grafik realtime.' : '';
+    const rowsToShow = hideBecauseOffline ? [] : viewRows();
+    const msg = hideBecauseOffline
+      ? 'ESP32 Offline — hubungkan alat atau klik "Gunakan Data Simulasi" untuk demo tampilan.'
+      : '';
     lineChart.setData(rowsToShow, activeSensors, state.chartMetric, msg);
+    radarChart?.setData(activeSensors, isOnline ? view?.latest_reading : null);
   }
 
   async function loadChartData() {
@@ -367,14 +944,36 @@
       tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">Belum ada sesi akuisisi.</td></tr>';
       return;
     }
-    tbody.innerHTML = matrix.map((m) => `
-      <tr>
-        <td><strong>${escapeHtml(m.fermentation_phase)}</strong></td>
-        <td>${escapeHtml(m.condition_group)}</td>
-        <td class="tabular">${m.trial_count} / 5</td>
-        <td class="tabular">${m.total_points || 0}</td>
-      </tr>
-    `).join('');
+    tbody.innerHTML = matrix.map((m) => {
+      const trials = Number(m.trial_count) || 0;
+      const trialPct = Math.min(100, (trials / 5) * 100);
+      const samplingPoints = Number.isFinite(Number(m.sampling_points))
+        ? Number(m.sampling_points)
+        : (Number(m.total_points) || 0);
+      const dataPct = Math.min(100, (samplingPoints / 200) * 100);
+      return `
+        <tr>
+          <td><strong>${escapeHtml(m.fermentation_phase)}</strong></td>
+          <td>${escapeHtml(m.condition_group)}</td>
+          <td>
+            <div class="matrix-cell">
+              <span class="tabular">${trials} / 5 trial</span>
+              <div class="mini-progress" aria-hidden="true">
+                <div class="mini-progress-fill ${trials >= 5 ? 'complete' : ''}" style="width:${trialPct}%"></div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="matrix-cell" title="Hanya menghitung data tahap sampling">
+              <span class="tabular">${samplingPoints} / 200 data</span>
+              <div class="mini-progress" aria-hidden="true">
+                <div class="mini-progress-fill ${samplingPoints >= 200 ? 'complete' : ''}" style="width:${dataPct}%"></div>
+              </div>
+            </div>
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
 
   async function loadSessions() {
@@ -534,7 +1133,7 @@
     wrap.innerHTML = state.sensors.map((s) => `
       <div class="sensor-row-item ${s.is_active ? '' : 'inactive'}">
         <div class="sensor-row-left">
-          <span class="color-swatch" style="background:${escapeHtml(s.color)}"></span>
+          <span class="color-swatch" style="background:${escapeHtml(sensorColor(s.color))}"></span>
           <div>
             <strong>${escapeHtml(s.name)}</strong>
             ${s.is_mandatory ? '<span class="pill-soft">Wajib</span>' : ''}
@@ -649,6 +1248,7 @@
       try {
         const msg = JSON.parse(ev.data);
         if (!state.summary) return;
+        if (state.demoMode) return;
         state.summary.total_readings = msg.total_readings;
         state.summary.device = msg.device;
         state.summary.active_session = msg.active_session;
@@ -723,6 +1323,7 @@
     });
 
     $('#btn-open-rules').addEventListener('click', openRulesDialog);
+    $('#btn-demo-toggle').addEventListener('click', toggleDemoMode);
     $('#rf-cancel').addEventListener('click', () => $('#rules-dialog').close());
 
     $('#btn-auto-rules').addEventListener('click', async () => {
@@ -881,7 +1482,6 @@
       try {
         const res = await api('/api/sessions', { method: 'POST', body: JSON.stringify(body) });
         toast(`Sesi "${res.session.title}" dimulai!`);
-        $('#sess-trial').value = String(body.trial_number + 1);
         switchTab('monitor');
         await refreshAll();
       } catch (err) {
@@ -951,8 +1551,10 @@
 
   async function init() {
     initTheme();
+    enhanceCustomSelects();
     setupDialogFallbacks();
     lineChart = new window.ENoseCharts.LineChart($('#main-line-chart'), $('#chart-tooltip'));
+    radarChart = new window.ENoseCharts.RadarChart($('#radar-chart'));
     bindEvents();
 
     try {
