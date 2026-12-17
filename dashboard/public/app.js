@@ -596,6 +596,10 @@
     $('#phase-status-reason').textContent = cls.reason || '';
     if (state.demoMode) {
       meta.textContent = 'Simulasi';
+    } else if (cls.method === 'svm') {
+      const modeTag = cls.feature_mode === 'v_dv' ? 'V+ΔV' : (cls.feature_mode === 'v_only' ? '4V' : '');
+      const confTag = Number.isFinite(cls.confidence) ? ` · ${Math.round(cls.confidence * 100)}%` : '';
+      meta.textContent = modeTag ? `SVM · ${modeTag}${confTag}` : 'SVM';
     } else {
       const metric = state.summary?.phase_rules?.metric === 'value' ? 'V' : 'ΔV';
       meta.textContent = cls.phase === 'Belum Diatur' ? 'Rule-based · nonaktif' : `Rule-based · ${metric}`;

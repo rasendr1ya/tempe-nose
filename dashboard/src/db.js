@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { DatabaseSync } = require('node:sqlite');
+const { classifyWithSvm } = require('./svm');
 
 const DEFAULT_DATA_DIR = path.join(__dirname, '..', 'data');
 const DB_PATH = process.env.DB_PATH
@@ -863,6 +864,9 @@ function autoComputePhaseRulesFromDb() {
 }
 
 function classifyReading(reading, rules) {
+  const svmResult = classifyWithSvm(reading);
+  if (svmResult) return svmResult;
+
   if (!rules || !rules.enabled) {
     return {
       phase: 'Belum Diatur',
