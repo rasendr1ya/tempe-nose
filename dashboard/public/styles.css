@@ -127,6 +127,7 @@
 html { -webkit-text-size-adjust: 100%; }
 
 body {
+  display: flow-root;
   margin: 0;
   min-height: 100vh;
   font-family: var(--font);
@@ -497,89 +498,125 @@ button { cursor: pointer; }
 .timer-readout { font-size: 20px; font-weight: 300; letter-spacing: -0.02em; line-height: 1; min-width: 54px; }
 
 /* ==================== MONITOR ==================== */
-.monitor-hero-grid {
+#tab-monitor.active { gap: 12px; }
+
+.monitor-stage {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: minmax(0, 2.12fr) minmax(330px, 0.88fr);
+  gap: 14px;
+  align-items: stretch;
+  height: clamp(480px, calc(100vh - 276px), 720px);
+  height: clamp(480px, calc(100dvh - 276px), 720px);
 }
 
-/* ---- Hero Phase Card ---- */
-.phase-card {
-  position: relative;
+/* ---- Main Chart Hero ---- */
+.chart-hero {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 22px;
-  min-height: 300px;
-  padding: clamp(20px, 2.2vw, 28px);
-  border-radius: var(--radius);
-  border: 1px solid var(--card-border);
-  background:
-    radial-gradient(120% 130% at 0% 0%, rgba(255, 255, 255, 0.075), transparent 55%),
-    linear-gradient(160deg, var(--card-grad-1), var(--card-grad-2));
-  box-shadow: var(--shadow-card);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
-  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
 }
 
-.phase-card::before {
-  content: '';
-  position: absolute;
-  top: -170px;
-  right: -90px;
-  width: 340px;
-  height: 340px;
-  border-radius: 50%;
-  background: var(--phase-glow, rgba(255, 255, 255, 0.05));
-  filter: blur(64px);
-  opacity: 0.85;
-  pointer-events: none;
+.chart-hero[data-phase="early"] { --phase-color: var(--phase-early); }
+.chart-hero[data-phase="active"] { --phase-color: var(--phase-active); }
+.chart-hero[data-phase="overripe"] { --phase-color: var(--phase-over); }
+.chart-hero[data-phase="idle"] { --phase-color: var(--muted); }
+
+.chart-head {
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px clamp(16px, 1.8vw, 22px);
+  flex-wrap: wrap;
 }
 
-.phase-card.early { --phase-color: var(--phase-early); --phase-glow: color-mix(in srgb, var(--phase-early) 24%, transparent); }
-.phase-card.active { --phase-color: var(--phase-active); --phase-glow: color-mix(in srgb, var(--phase-active) 22%, transparent); }
-.phase-card.overripe { --phase-color: var(--phase-over); --phase-glow: color-mix(in srgb, var(--phase-over) 24%, transparent); }
-.phase-card.idle { --phase-color: var(--muted); --phase-glow: rgba(255, 255, 255, 0.05); }
+.chart-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
 
-.phase-main, .phase-foot { position: relative; z-index: 1; }
+.chart-title-text { white-space: nowrap; }
 
-.phase-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.chart-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
 
-.phase-heading-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.chart-phase::before {
+  content: '/';
+  margin-right: 1px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.65;
+}
+
+/* Offline/idle: chart title only. Linked (ESP32 or demo): phase status only. */
+.chart-hero[data-linked="false"] .chart-phase { display: none; }
+.chart-hero[data-linked="true"] .chart-title-text { display: none; }
+.chart-hero[data-linked="true"] .chart-phase::before { content: none; }
+
+.phase-meta { padding: 2px 8px; font-size: 10px; }
 
 .phase-dot {
-  width: 12px;
-  height: 12px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex: 0 0 auto;
-  background: var(--phase-color);
+  background: var(--phase-color, var(--muted));
   box-shadow:
-    0 0 0 5px color-mix(in srgb, var(--phase-color) 16%, transparent),
-    0 0 22px color-mix(in srgb, var(--phase-color) 70%, transparent);
+    0 0 0 3px color-mix(in srgb, var(--phase-color, var(--muted)) 14%, transparent),
+    0 0 10px color-mix(in srgb, var(--phase-color, var(--muted)) 46%, transparent);
 }
 
 .phase-title {
-  font-size: clamp(28px, 3.4vw, 40px);
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.08;
+  font-size: clamp(17px, 1.45vw, 20px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
   color: var(--text);
+  overflow-wrap: anywhere;
 }
 
-.phase-card:not(.idle) .phase-title { color: var(--phase-color); }
+.chart-hero:not([data-phase="idle"]) .phase-title { color: var(--phase-color); }
+.chart-hero .chart-controls { margin-left: auto; justify-content: flex-end; }
 
-.phase-reason {
-  margin: 10px 0 0;
-  max-width: 54ch;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: var(--muted);
+/* ---- Integrated Live Phase Stepper ---- */
+.phase-strip {
+  position: relative;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "progress actions";
+  align-items: center;
+  gap: 8px 18px;
+  padding: 9px clamp(16px, 1.8vw, 22px) 10px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--field) 36%, transparent);
 }
 
-.phase-foot { display: flex; flex-direction: column; gap: 14px; }
+.phase-actions {
+  grid-area: actions;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.phase-actions .btn-sm { padding: 6px 10px; font-size: 11px; }
 
 .phase-stepper {
+  grid-area: progress;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -591,34 +628,29 @@ button { cursor: pointer; }
 .phase-step {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  opacity: 0.6;
+  min-width: 0;
+  opacity: 0.48;
   transition: opacity 0.25s;
 }
 
-.phase-step::before {
-  content: '';
-  display: block;
-  height: 4px;
-  border-radius: 999px;
-  background: var(--line-strong);
-  transition: background 0.3s, box-shadow 0.3s;
-}
-
-.phase-step.done { opacity: 0.88; }
-.phase-step.done::before { background: color-mix(in srgb, var(--phase-color, var(--brand)) 50%, transparent); }
+.phase-step.done { opacity: 0.84; }
+.phase-step.done .step-copy strong { color: color-mix(in srgb, var(--phase-color, var(--brand)) 62%, var(--text)); }
 
 .phase-step.current { opacity: 1; }
-.phase-step.current::before {
-  background: var(--phase-color, var(--brand));
-  box-shadow: 0 0 14px color-mix(in srgb, var(--phase-color, var(--brand)) 55%, transparent);
+.phase-step.current .step-copy strong { color: var(--phase-color, var(--brand)); }
+.phase-step.current .step-copy small { color: color-mix(in srgb, var(--phase-color, var(--brand)) 45%, var(--muted)); }
+
+.step-copy {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  min-width: 0;
 }
 
-.step-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.step-copy strong { font-size: 12px; font-weight: 600; color: var(--text); }
-.step-copy small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
-
-.phase-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.step-copy strong { font-size: 10.5px; line-height: 1.2; font-weight: 600; white-space: nowrap; color: var(--text); }
+.step-copy small { font-size: 9.5px; line-height: 1.2; font-weight: 500; white-space: nowrap; color: var(--muted); }
 
 .demo-toggle.is-demo {
   color: var(--warn);
@@ -626,38 +658,64 @@ button { cursor: pointer; }
   background: color-mix(in srgb, var(--warn) 10%, transparent);
 }
 
-/* ---- Radar Card ---- */
-.radar-card { display: flex; flex-direction: column; }
+/* ---- Side Panel: Radar + Compact Sensor Tiles ---- */
+.monitor-side {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 292px);
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.radar-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.radar-head {
+  flex: 0 0 auto;
+  padding: 10px clamp(14px, 1.5vw, 18px);
+}
+
+.radar-head .card-title { font-size: 12.5px; }
+.radar-head .card-sub { font-size: 10.5px; }
 
 .radar-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
   flex: 1;
-  padding-top: 14px;
-  padding-bottom: 10px;
+  min-height: 0;
+  padding: 9px 12px 10px;
 }
 
-.radar-legend { justify-content: center; gap: 4px 12px; }
-.radar-legend-item { display: inline-flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.radar-legend { justify-content: center; gap: 2px 10px; flex: 0 0 auto; }
+.radar-legend-item { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 500; color: var(--muted); }
+.radar-canvas-wrap { flex: 1 1 auto; min-height: 120px; height: auto; }
 
-.radar-canvas-wrap { flex: 1; min-height: 215px; height: 250px; }
-
-/* ---- Sensor Tiles ---- */
+/* ---- Compact Sensor Tiles (2 x 2) ---- */
 .sensor-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  min-height: 0;
 }
 
 .sensor-card {
   position: relative;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-height: 168px;
-  padding: 16px 18px 54px;
-  border-radius: 20px;
+  gap: 0;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 10px 12px 34px;
+  border-radius: 16px;
   border: 1px solid var(--card-border);
   background: linear-gradient(160deg, var(--card-grad-1), var(--card-grad-2));
   box-shadow: var(--shadow-card);
@@ -669,14 +727,14 @@ button { cursor: pointer; }
 .sensor-card::before {
   content: '';
   position: absolute;
-  top: -70px;
-  right: -50px;
-  width: 170px;
-  height: 170px;
+  top: -60px;
+  right: -44px;
+  width: 140px;
+  height: 140px;
   border-radius: 50%;
   background: var(--sensor-color, var(--brand));
-  filter: blur(54px);
-  opacity: 0.16;
+  filter: blur(46px);
+  opacity: 0.14;
   pointer-events: none;
 }
 
@@ -690,19 +748,19 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 5px;
 }
 
-.sensor-name { display: flex; align-items: center; gap: 7px; font-size: 12px; font-weight: 600; color: var(--text); min-width: 0; white-space: nowrap; }
+.sensor-name { display: flex; align-items: center; gap: 5px; font-size: 11.5px; font-weight: 600; color: var(--text); min-width: 0; white-space: nowrap; }
 
 .sensor-target {
   display: block;
   max-width: 100%;
-  margin-top: 4px;
+  margin-top: 1px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 500;
   color: var(--muted);
 }
@@ -712,19 +770,19 @@ button { cursor: pointer; }
   z-index: 1;
   display: flex;
   align-items: baseline;
-  gap: 6px;
-  margin-top: 10px;
+  gap: 5px;
+  margin-top: 6px;
 }
 
 .sensor-big-val {
-  font-size: clamp(32px, 3.3vw, 40px);
+  font-size: clamp(24px, 2.1vw, 29px);
   font-weight: 300;
   letter-spacing: -0.04em;
   line-height: 1;
   color: var(--text);
 }
 
-.sensor-unit { font-size: 12px; font-weight: 500; color: var(--muted); }
+.sensor-unit { font-size: 10.5px; font-weight: 500; color: var(--muted); }
 
 .sensor-sub-row {
   position: relative;
@@ -732,24 +790,24 @@ button { cursor: pointer; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-top: 8px;
+  gap: 4px;
+  min-width: 0;
+  margin-top: 4px;
 }
 
-.delta-pill { font-size: 10.5px; font-weight: 500; color: var(--muted); }
+.delta-pill { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9.5px; font-weight: 500; color: var(--muted); }
 .delta-pill.high { color: var(--danger); }
 
 .sensor-status {
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  padding: 3px 8px;
+  padding: 2px 6px;
   border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--field);
   color: var(--muted);
-  font-size: 10px;
+  font-size: 9px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -764,15 +822,46 @@ button { cursor: pointer; }
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 50px;
+  height: 34px;
   display: block;
   z-index: 0;
   pointer-events: none;
   opacity: 0.9;
 }
 
+/* Keep the three phase labels visually consistent before the row gets too tight */
+@media (min-width: 1101px) and (max-width: 1320px) {
+  .step-copy { flex-direction: column; align-items: flex-start; gap: 1px; }
+}
+
+/* Short desktop viewports: sacrifice chrome before chart space */
+@media (min-width: 1101px) and (max-height: 780px) {
+  .monitor-side { grid-template-rows: minmax(0, 1fr) 264px; }
+  .phase-strip { gap: 6px 16px; padding-top: 8px; padding-bottom: 8px; }
+  .sensor-card { padding: 8px 11px 30px; }
+  .sensor-val-row { margin-top: 4px; }
+  .sensor-big-val { font-size: 24px; }
+  .sparkline-canvas { height: 28px; }
+  .radar-body { padding-top: 7px; padding-bottom: 8px; }
+}
+
+/* Active-session banner adds a row on desktop; trim only the frame's bottom breathing room so charts still fit one screen */
+@media (min-width: 1101px) {
+  body:has(#active-session-banner:not(.hidden)) .container { padding-bottom: 8px; }
+  body:has(#active-session-banner:not(.hidden)) .app { margin-bottom: 0; }
+}
+
 /* ---- Main Chart Card ---- */
 .chart-body { display: flex; flex-direction: column; gap: 12px; }
+
+.chart-hero .chart-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  gap: 10px;
+  padding: 12px clamp(16px, 1.8vw, 22px) 14px;
+}
+
+.chart-hero .chart-legend { flex: 0 0 auto; }
 
 .chart-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
@@ -800,7 +889,7 @@ button { cursor: pointer; }
 
 .canvas-wrap { position: relative; width: 100%; }
 .canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.main-canvas-wrap { height: 320px; flex: 0 0 auto; }
+.main-canvas-wrap { flex: 1 1 auto; min-height: 220px; height: auto; }
 
 .chart-tooltip {
   position: absolute;
@@ -824,15 +913,15 @@ button { cursor: pointer; }
 .meta-strip {
   display: flex;
   align-items: center;
-  gap: clamp(16px, 3vw, 36px);
-  flex-wrap: wrap;
-  padding: 14px clamp(16px, 2vw, 22px);
+  gap: 12px clamp(16px, 2.4vw, 28px);
+  flex-wrap: nowrap;
+  padding: 10px clamp(16px, 1.8vw, 22px);
   border-radius: 20px;
   border: 1px solid var(--line);
   background: color-mix(in srgb, var(--field) 55%, transparent);
 }
 
-.meta-item { display: flex; flex-direction: column; gap: 4px; min-width: 128px; }
+.meta-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 
 .meta-label {
   font-size: 10px;
@@ -1007,6 +1096,8 @@ input[type="checkbox"] { accent-color: var(--brand); width: 15px; height: 15px; 
 
 .select-menu {
   position: fixed;
+  top: 0;
+  left: 0;
   z-index: 200;
   min-width: 160px;
   max-width: min(420px, calc(100vw - 16px));
@@ -1494,15 +1585,26 @@ dialog .form-stack { margin-top: 14px; }
 input:disabled { opacity: 0.55; cursor: not-allowed; }
 
 /* ==================== RESPONSIVE ==================== */
-@media (max-width: 1080px) {
-  .sensor-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+  .monitor-stage {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    gap: 14px;
+  }
+
+  .chart-hero { height: auto; }
+  .main-canvas-wrap { flex: 0 0 auto; height: 330px; min-height: 0; }
+
+  .monitor-side {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.15fr);
+    grid-template-rows: 300px;
+    gap: 12px;
+  }
 }
 
 @media (max-width: 940px) {
-  .monitor-hero-grid { grid-template-columns: minmax(0, 1fr); }
   .acq-grid { grid-template-columns: minmax(0, 1fr); }
   .cycle-card { min-height: 0; }
-  .radar-canvas-wrap { height: 240px; }
 }
 
 @media (max-width: 760px) {
@@ -1514,22 +1616,52 @@ input:disabled { opacity: 0.55; cursor: not-allowed; }
   .app { width: calc(100% - 16px); margin: 8px auto 20px; border-radius: 24px; }
   .container { padding: 12px; gap: 12px; }
   .tab-panel.active { gap: 12px; }
-  .monitor-hero-grid, .acq-grid { gap: 12px; }
+  .monitor-stage, .acq-grid { gap: 12px; }
   .session-banner { margin: 10px 12px 0; }
 
+  .chart-head { padding: 11px 14px; }
+  .chart-hero .chart-body { padding: 12px 14px 14px; }
+  .chart-hero .chart-controls { width: 100%; margin-left: 0; justify-content: flex-start; }
+
+  .phase-strip {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "progress"
+      "actions";
+    gap: 8px;
+    padding: 10px 14px;
+  }
+
+  .phase-actions { justify-content: flex-start; }
+  .phase-stepper { gap: 8px; }
+  .step-copy { flex-direction: column; align-items: flex-start; gap: 1px; }
+  .step-copy strong { font-size: 10px; }
+  .step-copy small { font-size: 9px; line-height: 1.25; white-space: normal; }
+
+  .main-canvas-wrap { flex: 0 0 auto; height: 260px; min-height: 0; }
+
+  .monitor-side {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 12px;
+  }
+
+  .radar-canvas-wrap { flex: 0 0 auto; height: 220px; min-height: 0; }
+  .radar-body { padding: 9px 10px 10px; }
+
+  .sensor-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: minmax(136px, auto);
+    gap: 10px;
+  }
+
+  .sensor-card { height: auto; min-height: 136px; }
+
+  .meta-strip { flex-wrap: wrap; gap: 12px 18px; padding: 12px 14px; }
   .meta-actions { margin-left: 0; width: 100%; }
   .meta-actions .btn { flex: 1; }
 
-  .card-head { padding: 12px 14px; }
-  .card-body { padding: 14px; }
-  .radar-body { padding: 12px 10px 8px; }
-  .main-canvas-wrap { height: 250px; }
-
-  .sensor-grid { gap: 10px; }
-  .sensor-card { padding: 14px 14px 46px; min-height: 152px; border-radius: 18px; }
-  .sparkline-canvas { height: 44px; }
-
-  .meta-strip { gap: 14px 20px; padding: 14px; }
   .subtab-bar { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
   .subtab-btn { padding: 8px 8px; text-align: center; white-space: normal; }
   .filter-reload { margin-left: 0; }
@@ -1543,17 +1675,9 @@ input:disabled { opacity: 0.55; cursor: not-allowed; }
   .topbar-actions .btn-sm { padding: 7px 9px; font-size: 11px; }
   .status-badge { padding: 3px 8px; }
 
-  .step-copy strong { font-size: 11px; }
-  .step-copy small { font-size: 9.5px; }
   .phase-actions { justify-content: stretch; }
   .phase-actions .btn { flex: 1; }
   .cycle-timer { font-size: 64px; }
-
-  .sensor-card { padding: 13px 12px 44px; }
-  .sensor-head { gap: 5px; }
-  .sensor-name { gap: 5px; font-size: 11px; }
-  .sensor-status { padding: 2px 6px; font-size: 9px; }
-  .sensor-target { font-size: 9.5px; }
 
   .compact-table { padding-left: 0; padding-right: 0; }
   .toast-region { right: 12px; left: 12px; bottom: 12px; align-items: stretch; }
@@ -1562,10 +1686,10 @@ input:disabled { opacity: 0.55; cursor: not-allowed; }
 
 @media (max-width: 430px) {
   #btn-quick-csv { display: none; }
-  .sensor-big-val { font-size: 30px; }
-  .sensor-sub-row { align-items: flex-start; }
-  .delta-pill { font-size: 10px; }
-  .phase-title { font-size: 26px; }
+  .sensor-big-val { font-size: 24px; }
+  .delta-pill { font-size: 9px; }
+  .phase-title { font-size: 17px; }
+  .main-canvas-wrap { height: 240px; }
   .form-row > .field { flex-basis: 100%; }
   .form-row > .checkbox-row { flex-basis: 100%; }
 }

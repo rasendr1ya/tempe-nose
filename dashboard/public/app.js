@@ -558,6 +558,7 @@
   function renderPhaseStatus() {
     const realOnline = Boolean(state.summary?.device?.is_online);
     const card = $('#phase-status-card');
+    const hero = card.closest('.chart-hero');
     const demoBtn = $('#btn-demo-toggle');
     const stepper = $('#phase-stepper');
     const meta = $('#phase-status-meta');
@@ -568,6 +569,7 @@
 
     const view = viewSummary();
     const isOnline = Boolean(view?.device?.is_online);
+    if (hero) hero.dataset.linked = isOnline ? 'true' : 'false';
     const setStep = (activeIdx) => {
       for (const li of stepper.querySelectorAll('.phase-step')) {
         const idx = PHASE_ORDER[li.dataset.step] ?? -1;
@@ -577,9 +579,9 @@
     };
 
     if (!isOnline) {
-      card.className = 'phase-card idle';
+      card.className = 'phase-strip idle';
+      if (hero) hero.dataset.phase = 'idle';
       $('#phase-status-name').textContent = '—';
-      $('#phase-status-reason').textContent = 'ESP32 offline — hubungkan alat untuk memantau fase fermentasi secara realtime, atau gunakan data simulasi untuk demo tampilan.';
       meta.textContent = 'Offline';
       setStep(-1);
       return;
@@ -587,13 +589,12 @@
 
     const cls = view?.classification || {
       phase: 'Belum Diatur',
-      level: 'idle',
-      reason: 'Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.'
+      level: 'idle'
     };
     const level = cls.level || 'idle';
-    card.className = `phase-card ${level}`;
+    card.className = `phase-strip ${level}`;
+    if (hero) hero.dataset.phase = level;
     $('#phase-status-name').textContent = cls.phase || 'Belum Diatur';
-    $('#phase-status-reason').textContent = cls.reason || '';
     if (state.demoMode) {
       meta.textContent = 'Simulasi';
     } else if (cls.method === 'svm') {

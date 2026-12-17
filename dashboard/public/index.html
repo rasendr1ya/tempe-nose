@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@200..800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/styles.css?v=12">
+  <link rel="stylesheet" href="/styles.css?v=15">
 </head>
 <body>
 <div class="app">
@@ -68,22 +68,43 @@
   <main class="container">
     <!-- ==================== TAB 1: MONITOR ==================== -->
     <section id="tab-monitor" class="tab-panel active">
-      <div class="monitor-hero-grid">
-        <!-- Hero: Live Fermentation Phase Card -->
-        <section id="phase-status-card" class="phase-card idle" aria-live="polite">
-          <div class="phase-main">
-            <div class="phase-top">
-              <span class="eyebrow">Status Fase Fermentasi</span>
-              <span id="phase-status-meta" class="pill-soft">SVM</span>
+      <div class="monitor-stage">
+        <!-- Hero: Realtime Chart + Integrated Phase Strip -->
+        <section class="card chart-card chart-hero" data-phase="idle" data-linked="false" aria-labelledby="main-chart-heading">
+          <div class="card-head chart-head">
+            <h1 id="main-chart-heading" class="card-title chart-title">
+              <span class="chart-title-text">Grafik Sensor Realtime</span>
+              <span class="chart-phase" aria-live="polite">
+                <span class="phase-dot" aria-hidden="true"></span>
+                <strong id="phase-status-name" class="phase-title">Belum Diatur</strong>
+                <span id="phase-status-meta" class="pill-soft phase-meta">SVM</span>
+              </span>
+            </h1>
+            <div class="chart-controls">
+              <select id="chart-metric" class="select-clean" aria-label="Metrik grafik">
+                <option value="value" selected>Tegangan (V)</option>
+                <option value="delta_v">Perubahan ΔV</option>
+                <option value="rs_kohm">Resistansi Rs (kΩ)</option>
+                <option value="raw_adc">ADC 16-bit</option>
+              </select>
+              <select id="chart-window" class="select-clean" aria-label="Rentang data">
+                <option value="60">60 data</option>
+                <option value="180" selected>180 data</option>
+                <option value="500">500 data</option>
+                <option value="session">Per sesi</option>
+              </select>
+              <select id="chart-session-select" class="select-clean hidden" aria-label="Pilih sesi"></select>
+              <select id="select-interval" class="select-clean" aria-label="Interval kirim ESP32" title="Interval pengiriman ESP32">
+                <option value="500">0.5 dtk</option>
+                <option value="1000" selected>1 dtk</option>
+                <option value="2000">2 dtk</option>
+                <option value="5000">5 dtk</option>
+              </select>
             </div>
-            <div class="phase-heading-row">
-              <span class="phase-dot" aria-hidden="true"></span>
-              <strong id="phase-status-name" class="phase-title">Belum Diatur</strong>
-            </div>
-            <p id="phase-status-reason" class="phase-reason">Kumpulkan data 3 fase dulu, lalu klik "Atur Batas Fase" untuk mengaktifkan klasifikasi otomatis.</p>
           </div>
 
-          <div class="phase-foot">
+          <!-- Live Fermentation Phase Stepper -->
+          <section id="phase-status-card" class="phase-strip idle" aria-label="Tahapan fase fermentasi">
             <ol id="phase-stepper" class="phase-stepper" aria-label="Tahapan fermentasi tempe">
               <li class="phase-step" data-step="early">
                 <span class="step-copy">
@@ -109,67 +130,37 @@
               <button type="button" id="btn-open-rules" class="btn btn-ghost btn-sm">Atur Batas Fase</button>
               <button type="button" id="btn-demo-toggle" class="btn btn-ghost btn-sm demo-toggle">Gunakan Data Simulasi</button>
             </div>
+          </section>
+
+          <div class="card-body chart-body">
+            <div id="chart-legend" class="chart-legend"></div>
+            <div class="canvas-wrap main-canvas-wrap">
+              <canvas id="main-line-chart" aria-label="Grafik garis respons sensor gas"></canvas>
+              <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
+            </div>
           </div>
         </section>
 
-        <!-- Radar: Sidik Jari Aroma -->
-        <section class="card radar-card" aria-labelledby="radar-chart-heading">
-          <div class="card-head">
-            <div>
-              <h2 id="radar-chart-heading" class="card-title">Sidik Jari Aroma</h2>
-              <p class="card-sub">Profil sensor gas aktif · tegangan (V)</p>
+        <!-- Side Panel: Radar + Compact Realtime Sensor Tiles -->
+        <aside class="monitor-side" aria-label="Ringkasan sensor dan sidik jari aroma">
+          <section class="card radar-card" aria-labelledby="radar-chart-heading">
+            <div class="card-head radar-head">
+              <div>
+                <h2 id="radar-chart-heading" class="card-title">Sidik Jari Aroma</h2>
+                <p class="card-sub">Profil sensor gas aktif · tegangan (V)</p>
+              </div>
             </div>
-          </div>
-          <div class="card-body radar-body">
-            <div id="radar-legend" class="chart-legend radar-legend"></div>
-            <div class="canvas-wrap radar-canvas-wrap">
-              <canvas id="radar-chart" aria-label="Radar chart profil aroma sensor gas"></canvas>
+            <div class="card-body radar-body">
+              <div id="radar-legend" class="chart-legend radar-legend"></div>
+              <div class="canvas-wrap radar-canvas-wrap">
+                <canvas id="radar-chart" aria-label="Radar chart profil aroma sensor gas"></canvas>
+              </div>
             </div>
-          </div>
-        </section>
+          </section>
+
+          <div id="sensor-cards-grid" class="sensor-grid sensor-grid-compact" aria-label="Nilai sensor realtime"></div>
+        </aside>
       </div>
-
-      <!-- Realtime Sensor Tiles -->
-      <div id="sensor-cards-grid" class="sensor-grid" aria-label="Nilai sensor realtime"></div>
-
-      <!-- Full-width Realtime Chart -->
-      <section class="card chart-card" aria-labelledby="main-chart-heading">
-        <div class="card-head">
-          <div>
-            <h1 id="main-chart-heading" class="card-title">Grafik Sensor Realtime</h1>
-            <p class="card-sub">Aliran data langsung dari ESP32-C3</p>
-          </div>
-          <div class="chart-controls">
-            <select id="chart-metric" class="select-clean" aria-label="Metrik grafik">
-              <option value="value" selected>Tegangan (V)</option>
-              <option value="delta_v">Perubahan ΔV</option>
-              <option value="rs_kohm">Resistansi Rs (kΩ)</option>
-              <option value="raw_adc">ADC 16-bit</option>
-            </select>
-            <select id="chart-window" class="select-clean" aria-label="Rentang data">
-              <option value="60">60 data</option>
-              <option value="180" selected>180 data</option>
-              <option value="500">500 data</option>
-              <option value="session">Per sesi</option>
-            </select>
-            <select id="chart-session-select" class="select-clean hidden" aria-label="Pilih sesi"></select>
-            <select id="select-interval" class="select-clean" aria-label="Interval kirim ESP32" title="Interval pengiriman ESP32">
-              <option value="500">0.5 dtk</option>
-              <option value="1000" selected>1 dtk</option>
-              <option value="2000">2 dtk</option>
-              <option value="5000">5 dtk</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="card-body chart-body">
-          <div id="chart-legend" class="chart-legend"></div>
-          <div class="canvas-wrap main-canvas-wrap">
-            <canvas id="main-line-chart" aria-label="Grafik garis respons sensor gas"></canvas>
-            <div id="chart-tooltip" class="chart-tooltip hidden" role="status"></div>
-          </div>
-        </div>
-      </section>
 
       <!-- Quiet Metadata & Quick Controls Strip -->
       <section class="meta-strip" aria-label="Ringkasan data dan kontrol cepat">
@@ -606,6 +597,6 @@
   <div id="toast-region" class="toast-region" aria-live="polite"></div>
 
   <script src="/charts.js?v=12"></script>
-  <script src="/app.js?v=13"></script>
+  <script src="/app.js?v=16"></script>
 </body>
 </html>
